@@ -22,12 +22,13 @@ class Element {
   textContent = '';
   dataset = {};
   options = [];
+  children = [];
   listeners = {};
   classList = { add() {}, remove() {}, contains() { return false; } };
   addEventListener(name, listener) { this.listeners[name] = listener; }
   async fire(name) { await this.listeners[name]?.({ preventDefault() {} }); }
-  replaceChildren(...children) { this.options = children; }
-  append() {}
+  replaceChildren(...children) { this.options = children; this.children = children; }
+  append(...children) { this.children.push(...children); }
   setAttribute() {}
   removeAttribute() {}
   querySelectorAll() { return []; }
@@ -35,7 +36,7 @@ class Element {
   focus() {}
 }
 
-async function setup(t) {
+async function setup(t, storage = new Map()) {
   const elements = new Map();
   const el = id => {
     if (!elements.has(id)) elements.set(id, new Element());
@@ -45,6 +46,7 @@ async function setup(t) {
     events: [], contexts: [], started: [], clips: [], warnings: [],
     random: 0, failSave: false, failAudio: false, failResume: false,
     loseResponse: false, holdSave: null, holdAudio: null, saved: null, revision: 0,
+    failStorageRead: false, failStorageWrite: false,
   };
   const document = { getElementById: el, createElement: () => new Element(), hidden: false, listeners: {},
     addEventListener(name, listener) { this.listeners[name] = listener; },
@@ -100,7 +102,16 @@ async function setup(t) {
   runInNewContext(client, {
     document, window: { AudioContext }, Element, Option: function(text, value) { this.value = value; },
     Intl, Date, Math: math, AbortController, setTimeout, clearTimeout, fetch,
-    crypto: { randomUUID }, localStorage: { getItem() { return null; } },
+    crypto: { randomUUID }, localStorage: {
+      getItem(key) {
+        if (state.failStorageRead) throw new Error('Storage read blocked');
+        return storage.get(key) ?? null;
+      },
+      setItem(key, value) {
+        if (state.failStorageWrite) throw new Error('Storage write blocked');
+        storage.set(key, value);
+      },
+    },
     console: { warn: (...args) => state.warnings.push(args) },
     solStopMusic() {}, solStopNonnaSpeech() {}, solClaimAudioPlayback() {}, solReleaseAudioPlayback() {},
   });
@@ -108,27 +119,29 @@ async function setup(t) {
   el('bgPin').value = '0478';
   await el('bgPinForm').fire('submit');
   assert.equal(el('bgPinForm').hidden, true);
-  const submit = async (winner, points = 1) => {
+  const submit = async (winner, points = 1, loser = winner === 'Ola' ? 'Arnt' : 'Ola') => {
     el('bgWinner').value = winner;
-    el('bgLoser').value = winner === 'Ola' ? 'Arnt' : 'Ola';
+    el('bgLoser').value = loser;
     el('bgPointsInput').value = String(points);
     await el('bgResultForm').fire('submit');
   };
-  return { state, document, el, submit };
+  return { state, document, el, submit, storage };
 }
 
-test('Arnt and Ørjan randomly use every supplied clip, once per confirmed result, never per point', async t => {
+test('Arnt and Ørjan share shuffled rounds of all 16 clips without repeats, even with fixed randomness', async t => {
   const { state, submit, el } = await setup(t);
   assert.equal(clips.length, 16);
-  for (let index = 0; index < clips.length; index++) {
-    state.random = (index + 0.5) / clips.length;
+  for (let index = 0; index < clips.length * 3; index++) {
     await submit(index % 2 ? 'Ørjan' : 'Arnt', 3);
     await waitFor(() => state.started.length === index + 1);
     assert.equal(state.saved.results.length, 7 + index);
     assert.equal(el('bgSoundControl').textContent, 'Stopp lyd');
     assert.equal(el('bgResultStatus').textContent.startsWith('Lagret:'), true);
   }
-  assert.deepEqual([...state.clips].sort(), clips);
+  for (let start = 0; start < state.clips.length; start += clips.length) {
+    assert.deepEqual(state.clips.slice(start, start + clips.length).sort(), clips);
+  }
+  assert(state.clips.every((clip, index) => !index || clip !== state.clips[index - 1]));
   assert(state.started.slice(0, -1).every(source => source.stopped));
   assert.deepEqual(state.events.slice(0, 2), ['resume', 'save']);
   const last = state.started.at(-1);
@@ -155,12 +168,12 @@ test('Ola wins randomly use only his two clips after confirmation, once regardle
   await submit('Ola', 3);
   await waitFor(() => state.started.length === 1);
   assert.equal(state.saved.results.length, 7);
-  assert.deepEqual(state.clips, ['bravo.mp3']);
+  assert(olaClips.includes(state.clips[0]));
   assert.equal(el('bgResultStatus').textContent, 'Lagret: Ola +3 poeng mot Arnt.');
   state.random = 0.99;
   await submit('Ola');
   await waitFor(() => state.started.length === 2);
-  assert.deepEqual(state.clips, olaClips);
+  assert.deepEqual([...state.clips].sort(), olaClips);
   assert.equal(state.started[0].stopped, true);
 });
 
@@ -264,4 +277,153 @@ test('hiding the page stops sound and returning does not replay it', async t => 
   document.hidden = false;
   document.listeners.visibilitychange();
   assert.equal(state.started.length, 1);
+});
+
+test('sound rounds survive reloads, independent tabs and interleaved winner pools', async t => {
+  const first = await setup(t);
+  await first.submit('Arnt');
+  await waitFor(() => first.state.started.length === 1);
+  const second = await setup(t, first.storage);
+  await second.submit('Ørjan');
+  await waitFor(() => second.state.started.length === 1);
+  await first.submit('Arnt');
+  await waitFor(() => first.state.started.length === 2);
+  assert.equal(new Set([...first.state.clips, ...second.state.clips]).size, 3);
+  await first.submit('Ola');
+  await waitFor(() => first.state.started.length === 3);
+  await second.submit('Ola');
+  await waitFor(() => second.state.started.length === 2);
+  await first.submit('Ola');
+  await waitFor(() => first.state.started.length === 4);
+  assert.notEqual(first.state.clips[2], second.state.clips[1]);
+  assert.equal(first.state.clips[2], first.state.clips[3]);
+  assert.equal(first.storage.size, 1, 'Only the sound-order preference is stored locally');
+});
+
+test('a newly shuffled round never starts with the previous round’s final clip', async t => {
+  const storage = new Map([['solmelding_backgammon_sounds_v1', JSON.stringify({
+    ola: { remaining: [], last: 'det_er_jaevlig_bra' },
+    others: { remaining: [], last: 'hitler_nein' },
+  })]]);
+  const { submit, state } = await setup(t, storage);
+  await submit('Arnt');
+  await waitFor(() => state.started.length === 1);
+  assert.notEqual(state.clips[0], 'hitler_nein.mp3');
+  await submit('Ola');
+  await waitFor(() => state.started.length === 2);
+  assert.equal(state.clips[1], 'bravo.mp3');
+});
+
+test('Ola alternates through multiple rounds with either randomly chosen first clip', async t => {
+  const firstClips = [];
+  for (const random of [0, 0.99]) {
+    const { state, submit } = await setup(t);
+    state.random = random;
+    for (let index = 0; index < 8; index++) {
+      await submit('Ola');
+      await waitFor(() => state.started.length === index + 1);
+    }
+    firstClips.push(state.clips[0]);
+    assert(state.clips.every((clip, index) => olaClips.includes(clip)
+      && (!index || clip !== state.clips[index - 1])));
+  }
+  assert.notEqual(...firstClips);
+});
+
+test('blocked or malformed audio storage keeps a nonrepeating in-memory round and still saves scores', async t => {
+  for (const failure of ['read', 'write', 'malformed', 'stale-write']) {
+    const storage = new Map();
+    if (failure === 'malformed') storage.set('solmelding_backgammon_sounds_v1', '{"ola":null}');
+    if (failure === 'stale-write') storage.set('solmelding_backgammon_sounds_v1', JSON.stringify({
+      ola: { remaining: ['bravo'], last: 'det_er_jaevlig_bra' },
+      others: { remaining: [], last: null },
+    }));
+    const { state, submit } = await setup(t, storage);
+    state.failStorageRead = failure === 'read';
+    state.failStorageWrite = failure === 'write' || failure === 'stale-write';
+    for (let index = 0; index < 4; index++) {
+      await submit('Ola');
+      await waitFor(() => state.started.length === index + 1);
+    }
+    assert(state.clips.every((clip, index) => !index || clip !== state.clips[index - 1]));
+    assert.equal(state.saved.results.length, 10);
+    assert.equal(state.warnings.length, 1);
+  }
+});
+
+test('unconfirmed scores and silent operations do not consume sounds; audio-only retries keep their clip', async t => {
+  const { state, submit, el, storage } = await setup(t);
+  state.failSave = true;
+  await submit('Arnt');
+  assert.equal(storage.size, 0);
+  state.failSave = false;
+  state.failAudio = true;
+  await submit('Arnt');
+  await waitFor(() => el('bgSoundControl').textContent === 'Spill av lyd');
+  const savedOrder = storage.get('solmelding_backgammon_sounds_v1');
+  state.failAudio = false;
+  await el('bgSoundControl').fire('click');
+  await waitFor(() => state.started.length === 1);
+  assert.equal(storage.get('solmelding_backgammon_sounds_v1'), savedOrder);
+  assert.equal(state.clips[0], state.clips[1]);
+  await el('bgRefresh').fire('click');
+  await el('bgUndo').fire('click');
+  assert.equal(storage.get('solmelding_backgammon_sounds_v1'), savedOrder);
+});
+
+test('player and opponent statistics count wins, not points, and exclude seeds and custom totals', async t => {
+  const { state, submit, el } = await setup(t);
+  const rows = () => el('bgStatsRows').children.map(row => row.children.slice(1).map(cell => cell.textContent));
+  const metrics = () => el('bgStatsMetrics').children.map(card => card.children[1].textContent);
+  assert.deepEqual(rows(), [['0', '0'], ['0', '0'], ['0', '0']]);
+  assert.deepEqual(metrics(), ['0', '0', '–']);
+  await submit('Ola', 1);
+  await submit('Ola', 2);
+  await submit('Ola', 2);
+  await submit('Ola', 3);
+  await submit('Arnt', 2);
+  await submit('Ola', 3, 'Ørjan');
+  await submit('Ørjan', 1);
+  await submit('Arnt', 3, 'Ørjan');
+  await submit('Ola', 8);
+  assert.deepEqual(rows(), [['1', '1'], ['2', '1'], ['2', '0']]);
+  assert.deepEqual(metrics(), ['5', '2', '71 %']);
+  assert.equal(el('bgStatsSummary').textContent, '7 registrerte partier · 11–3 poeng i disse partiene.');
+  el('bgStatsOpponent').value = 'Arnt';
+  await el('bgStatsOpponent').fire('change');
+  assert.equal(el('bgStatsCaption').textContent, 'Ola mot Arnt · antall seire etter type');
+  assert.deepEqual(rows(), [['1', '0'], ['2', '1'], ['1', '0']]);
+  assert.deepEqual(metrics(), ['4', '1', '80 %']);
+  assert.equal(el('bgStatsExcluded').textContent, 'Utenfor partistatistikken (Ola–Arnt): startpoeng 22–18, andre poeng 8–0.');
+  assert.equal(el('bgTotals').children[1].children[1].textContent, '45', 'All points remain on the main scoreboard');
+  el('bgStatsPlayer').value = 'Arnt';
+  await el('bgStatsPlayer').fire('change');
+  assert.equal(el('bgStatsOpponent').value, '');
+  assert.deepEqual(el('bgStatsOpponent').options.map(option => option.value), ['', 'Ola', 'Ørjan']);
+  el('bgStatsOpponent').value = 'Ola';
+  await el('bgStatsOpponent').fire('change');
+  assert.deepEqual(rows(), [['0', '1'], ['1', '2'], ['0', '1']]);
+  assert.deepEqual(metrics(), ['1', '4', '20 %']);
+  assert.equal(state.saved.results.length, 15);
+});
+
+test('statistics follow authoritative refresh, import, retries and undo without duplicate games', async t => {
+  const { state, submit, el } = await setup(t);
+  const gammons = () => el('bgStatsRows').children[1].children[1].textContent;
+  state.loseResponse = true;
+  await submit('Ola', 2);
+  assert.equal(gammons(), '0', 'Unconfirmed responses do not fabricate updates');
+  await submit('Ola', 2);
+  assert.equal(gammons(), '1');
+  const result = { id: randomUUID(), winner: 'Ola', loser: 'Arnt', points: 2, at: Date.now() };
+  el('bgImportFile').files = [{ size: 200, text: async () => JSON.stringify({ version: 1, results: [result] }) }];
+  await el('bgImportFile').fire('change');
+  await el('bgImport').fire('click');
+  assert.equal(gammons(), '2');
+  await el('bgUndo').fire('click');
+  assert.equal(gammons(), '1');
+  state.saved.results.push({ ...result, id: randomUUID(), seed: false });
+  await el('bgRefresh').fire('click');
+  assert.equal(gammons(), '2', 'Another client’s saved game appears on refresh');
+  assert(el('bgHistory').children[0].textContent.includes('Gammon'));
 });

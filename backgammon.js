@@ -13,6 +13,9 @@
     'din_jaevla_bavian', 'kjoss_meg_pa_mandan',
   ];
   const OLA_WIN_CLIPS = ['bravo', 'det_er_jaevlig_bra'];
+  const SOUND_ORDER_KEY = 'solmelding_backgammon_sounds_v1';
+  const SOUND_POOLS = { ola: OLA_WIN_CLIPS, others: WIN_CLIPS };
+  const GAME_TYPES = ['Vanlig seier', 'Gammon', 'Backgammon'];
   const el = id => document.getElementById(id);
   const dialog = el('bgMode');
   const dateLabel = new Intl.DateTimeFormat('nb-NO', {
@@ -22,6 +25,49 @@
   let lastNonna = null, taps = 0, returnFocus = null, pin = '', results = [], legacy = [];
   let generation = 0, busy = false, pendingResult = null, pendingUndo = null;
   let winSound = null, retrySound = null;
+  let soundOrder = null, soundStorageAvailable = true;
+
+  function nextWinClip(winner) {
+    try {
+      const saved = soundStorageAvailable && localStorage.getItem(SOUND_ORDER_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        for (const [key, clips] of Object.entries(SOUND_POOLS)) {
+          const pool = parsed?.[key];
+          if (!pool || !Array.isArray(pool.remaining)
+              || new Set(pool.remaining).size !== pool.remaining.length
+              || pool.remaining.some(clip => !clips.includes(clip))
+              || (pool.last !== null && !clips.includes(pool.last))
+              || pool.remaining.includes(pool.last)) throw new Error('Ugyldig lagret lydrekkefølge.');
+        }
+        soundOrder = parsed;
+      }
+    } catch (error) {
+      soundStorageAvailable = false;
+      console.warn('Kunne ikke lese lydrekkefølgen. Bruker rekkefølgen i minnet:', error);
+    }
+    if (!soundOrder) soundOrder = { ola: { remaining: [], last: null }, others: { remaining: [], last: null } };
+    const key = winner === 'Ola' ? 'ola' : 'others', pool = soundOrder[key];
+    if (!pool.remaining.length) {
+      pool.remaining = [...SOUND_POOLS[key]];
+      for (let i = pool.remaining.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool.remaining[i], pool.remaining[j]] = [pool.remaining[j], pool.remaining[i]];
+      }
+      if (pool.remaining[0] === pool.last) {
+        const j = 1 + Math.floor(Math.random() * (pool.remaining.length - 1));
+        [pool.remaining[0], pool.remaining[j]] = [pool.remaining[j], pool.remaining[0]];
+      }
+    }
+    const clip = pool.remaining.shift();
+    pool.last = clip;
+    try { if (soundStorageAvailable) localStorage.setItem(SOUND_ORDER_KEY, JSON.stringify(soundOrder)); }
+    catch (error) {
+      soundStorageAvailable = false;
+      console.warn('Lydrekkefølgen beholdes bare til siden lukkes:', error);
+    }
+    return clip;
+  }
 
   function resetTaps() { lastNonna = null; taps = 0; }
   function status(message, error = false, id = 'bgStatus') {
@@ -152,6 +198,55 @@
     if (className) element.className = className;
     return element;
   }
+  function gameStats(entries, player, opponent) {
+    const stats = { wins: [0, 0, 0], losses: [0, 0, 0], points: [0, 0], start: [0, 0], other: [0, 0] };
+    for (const entry of entries) {
+      const won = entry.winner === player;
+      if (!won && entry.loser !== player) continue;
+      if (opponent && (won ? entry.loser : entry.winner) !== opponent) continue;
+      const side = won ? 0 : 1;
+      if (entry.seed) stats.start[side] += entry.points;
+      else if (entry.points >= 1 && entry.points <= 3) {
+        (won ? stats.wins : stats.losses)[entry.points - 1]++;
+        stats.points[side] += entry.points;
+      } else stats.other[side] += entry.points;
+    }
+    return stats;
+  }
+  function renderStats() {
+    const player = el('bgStatsPlayer').value, opponent = el('bgStatsOpponent').value;
+    const stats = gameStats(results, player, opponent);
+    const wins = stats.wins.reduce((sum, count) => sum + count, 0);
+    const losses = stats.losses.reduce((sum, count) => sum + count, 0);
+    const games = wins + losses, rival = opponent || 'Motspillerne';
+    el('bgStatsSummary').textContent = `${games} registrerte partier · ${stats.points[0]}–${stats.points[1]} poeng i disse partiene.`;
+    el('bgStatsMetrics').replaceChildren(...[
+      ['Seire', wins], ['Tap', losses], ['Seiersandel', games ? `${Math.round(wins / games * 100)} %` : '–'],
+    ].map(([label, value]) => {
+      const card = node('div', undefined, 'bg-total');
+      card.append(node('span', label), node('strong', String(value)));
+      return card;
+    }));
+    el('bgStatsCaption').textContent = `${player} mot ${opponent || 'alle motspillere'} · antall seire etter type`;
+    el('bgStatsWinner').textContent = player;
+    el('bgStatsRival').textContent = rival;
+    el('bgStatsRows').replaceChildren(...GAME_TYPES.map((name, index) => {
+      const row = node('tr'), heading = node('th', name);
+      heading.scope = 'row';
+      heading.append(node('small', `${index + 1} poeng`));
+      row.append(heading, node('td', String(stats.wins[index])), node('td', String(stats.losses[index])));
+      return row;
+    }));
+    el('bgStatsExcluded').textContent = `Utenfor partistatistikken (${player}–${opponent || 'motspillerne'}): `
+      + `startpoeng ${stats.start[0]}–${stats.start[1]}, andre poeng ${stats.other[0]}–${stats.other[1]}.`;
+  }
+  function updateStatsOpponent() {
+    const player = el('bgStatsPlayer').value, select = el('bgStatsOpponent'), previous = select.value;
+    select.replaceChildren(new Option('Alle motspillere', ''),
+      ...PLAYERS.filter(name => name !== player).map(name => new Option(name, name)));
+    select.value = previous !== player ? previous : '';
+    renderStats();
+  }
   function render() {
     const matrix = PLAYERS.map(() => PLAYERS.map(() => 0));
     for (const entry of results) matrix[PLAYERS.indexOf(entry.winner)][PLAYERS.indexOf(entry.loser)] += entry.points;
@@ -170,12 +265,14 @@
     const history = results.filter(entry => !entry.seed);
     el('bgHistoryCount').textContent = `(${history.length})`;
     el('bgHistory').replaceChildren(...history.reverse().map(entry => {
-      const item = node('li', `${entry.winner} +${entry.points} mot ${entry.loser}`);
+      const type = GAME_TYPES[entry.points - 1] || 'Andre poeng';
+      const item = node('li', `${entry.winner} +${entry.points} mot ${entry.loser} · ${type}`);
       const time = node('time', dateLabel.format(entry.at));
       time.dateTime = new Date(entry.at).toISOString();
       item.append(time);
       return item;
     }));
+    renderStats();
   }
   async function load() {
     if (!pin || busy) return;
@@ -219,7 +316,9 @@
   }
   function updatePreview() {
     const value = el('bgPointsInput').value;
-    el('bgResultPreview').textContent = `${el('bgWinner').value} får ${value || '…'} poeng mot ${el('bgLoser').value}.`;
+    const type = GAME_TYPES[Number(value) - 1];
+    el('bgResultPreview').textContent = `${el('bgWinner').value} får ${value || '…'} poeng mot ${el('bgLoser').value}.`
+      + (type ? ` ${type}.` : ' Andre poeng teller ikke som et parti i statistikken.');
     for (const button of dialog.querySelectorAll('[data-bg-points]')) {
       button.setAttribute('aria-pressed', String(button.dataset.bgPoints === value));
     }
@@ -330,6 +429,11 @@
     if (document.hidden) stopWinSound();
   });
   for (const id of ['bgWinner', 'bgLoser']) el(id).replaceChildren(...PLAYERS.map(name => new Option(name, name)));
+  el('bgStatsPlayer').replaceChildren(...PLAYERS.map(name => new Option(name, name)));
+  el('bgStatsPlayer').value = 'Ola';
+  el('bgStatsPlayer').addEventListener('change', updateStatsOpponent);
+  el('bgStatsOpponent').addEventListener('change', renderStats);
+  updateStatsOpponent();
   el('bgLoser').value = 'Ola';
   el('bgWinner').addEventListener('change', updateOpponent);
   el('bgLoser').addEventListener('change', updatePreview);
@@ -355,14 +459,16 @@
     }
     const entry = pendingResult;
     stopWinSound();
-    const clips = winner === 'Ola' ? OLA_WIN_CLIPS : WIN_CLIPS;
-    const sound = prepareWinSound(clips[Math.floor(Math.random() * clips.length)]);
+    const sound = prepareWinSound();
     if (await save('POST', entry, `Lagret: ${winner} +${points} poeng mot ${loser}.`, 'bgResultStatus')) {
       pendingResult = null;
       el('bgPointsInput').value = '1';
       updatePreview();
-      if (sound && results.some(result => result.id === entry.id)) void playWinSound(sound);
-      else if (sound && winSound === sound) stopWinSound();
+      if (sound && winSound === sound && dialog.open && !document.hidden
+          && results.some(result => result.id === entry.id)) {
+        sound.clip = nextWinClip(winner);
+        void playWinSound(sound);
+      } else if (sound && winSound === sound) stopWinSound();
     } else if (sound && winSound === sound) {
       stopWinSound();
     }

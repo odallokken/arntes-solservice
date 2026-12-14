@@ -133,6 +133,16 @@
 }
 #bgMode .bg-pair > :last-child { text-align: right; }
 #bgMode .bg-pair strong { font-size: 1.2rem; color: #f3cb83; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#bgMode #bgStatsMetrics { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.4fr); }
+#bgMode #bgStatsMetrics strong { font-size: clamp(1.25rem, 5vw, 1.7rem); }
+#bgMode #bgStatsMetrics .bg-total:last-child strong { white-space: nowrap; }
+#bgMode .bg-stats-table { width: 100%; margin-top: 16px; border-collapse: collapse; table-layout: fixed; font-size: .85rem; }
+#bgMode .bg-stats-table caption { text-align: left; margin-bottom: 10px; font-weight: 650; line-height: 1.5; }
+#bgMode .bg-stats-table :is(th, td) { padding: 12px 4px; border-bottom: 1px solid #456058; text-align: center; overflow-wrap: anywhere; }
+#bgMode .bg-stats-table th:first-child { width: 46%; text-align: left; }
+#bgMode .bg-stats-table td { color: #f3cb83; font-variant-numeric: tabular-nums; font-size: 1.1rem; font-weight: 650; }
+#bgMode .bg-stats-table small { display: block; color: #d1c5ac; font-weight: 400; margin-top: 4px; }
+#bgMode #bgStatsHelp { margin: 12px 0 8px; }
 #bgMode summary { min-height: 44px; cursor: pointer; padding: 10px 0; font-weight: 650; }
 #bgMode #bgHistory { list-style: none; margin: 12px 0; }
 #bgMode #bgHistory li { padding: 12px 0; border-top: 1px solid #456058; overflow-wrap: anywhere; line-height: 1.5; }

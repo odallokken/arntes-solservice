@@ -1058,13 +1058,14 @@
             </div>
             <label for="bgPointsInput">Antall poeng</label>
             <div class="bg-points-row">
-              <input id="bgPointsInput" type="number" inputmode="numeric" min="1" step="1" value="1" required>
+              <input id="bgPointsInput" type="number" inputmode="numeric" min="1" step="1" value="1" required aria-describedby="bgPointsHelp">
               <div class="bg-quick" role="group" aria-label="Velg poeng">
-                <button type="button" data-bg-points="1" aria-pressed="true">1</button>
-                <button type="button" data-bg-points="2" aria-pressed="false">2</button>
-                <button type="button" data-bg-points="3" aria-pressed="false">3</button>
+                <button type="button" data-bg-points="1" aria-pressed="true" aria-label="1 poeng, vanlig seier">1</button>
+                <button type="button" data-bg-points="2" aria-pressed="false" aria-label="2 poeng, gammon">2</button>
+                <button type="button" data-bg-points="3" aria-pressed="false" aria-label="3 poeng, backgammon">3</button>
               </div>
             </div>
+            <p id="bgPointsHelp" class="bg-muted">1 = vanlig seier · 2 = gammon · 3 = backgammon. Registrer ett parti om gangen.</p>
             <p id="bgResultPreview" class="bg-muted"></p>
             <button class="bg-primary" type="submit">Legg til resultat</button>
           </fieldset>
@@ -1076,6 +1077,22 @@
           <h3 id="bgPairsTitle">Innbyrdes poeng</h3>
           <p class="bg-muted">Poeng hver spiller har vunnet mot den andre.</p>
           <div id="bgPairs" class="bg-pairs"></div>
+        </section>
+        <section class="bg-panel" aria-labelledby="bgStatsTitle">
+          <h3 id="bgStatsTitle">Spillerstatistikk</h3>
+          <div class="bg-players">
+            <div><label for="bgStatsPlayer">Spiller</label><select id="bgStatsPlayer"></select></div>
+            <div><label for="bgStatsOpponent">Motspiller</label><select id="bgStatsOpponent"></select></div>
+          </div>
+          <p id="bgStatsSummary" class="bg-muted" role="status" aria-live="polite"></p>
+          <div id="bgStatsMetrics" class="bg-totals"></div>
+          <table class="bg-stats-table" aria-describedby="bgStatsHelp bgStatsExcluded">
+            <caption id="bgStatsCaption"></caption>
+            <thead><tr><th scope="col">Seiertype</th><th id="bgStatsWinner" scope="col"></th><th id="bgStatsRival" scope="col"></th></tr></thead>
+            <tbody id="bgStatsRows"></tbody>
+          </table>
+          <p id="bgStatsHelp" class="bg-muted">Hver registrering med 1–3 poeng telles som ett parti. Startpoeng og registreringer over 3 poeng mangler seiertype og er bare med i poengtavlen, ikke her.</p>
+          <p id="bgStatsExcluded" class="bg-muted"></p>
         </section>
         <details class="bg-panel" id="bgHistoryPanel">
           <summary>Registreringer <span id="bgHistoryCount"></span></summary>

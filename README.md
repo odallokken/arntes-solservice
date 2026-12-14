@@ -255,10 +255,27 @@ Importerte resultater beholder sine opprinnelige tidspunkter.
 **Angre siste registrering** fjerner den siste nye
 registreringen, aldri startpoengene.
 
+**Spillerstatistikk** lar deg velge spiller og enten alle motspillere eller ett
+oppgjør, for eksempel **Ola mot Arnt**. Tabellen viser vanlige seire (1 poeng),
+gammons (2) og backgammons (3) i begge retninger, sammen med antall partier,
+seire, tap, seiersandel og poeng i disse partiene. Hver registrering med 1–3
+poeng regnes som ett parti, også tidligere registreringer og importerte resultater.
+Startpoengene har ingen kjent fordeling på seiertype og holdes utenfor.
+Registreringer over 3 poeng vises som **Andre poeng**, ikke som oppdiktede partier.
+Alle poeng er fortsatt med i totalpoeng og innbyrdes poeng. Statistikken beregnes
+fra serverens resultater og oppdateres ved lagring, angring, import og oppdatering.
+
 Når **Arnt eller Ørjan** får registrert en seier, spilles ett tilfeldig klipp
 fra de 16 opplastede MP3-filene i `audio/backgammon/`, på enheten som registrerte
 resultatet. **Ola-seiere** velger tilfeldig mellom `bravo.mp3` og
 `det_er_jaevlig_bra.mp3`. Disse er ikke med i utvalget for Arnt og Ørjan.
+Utvalgene stokkes i runder: alle 16 klipp for Arnt/Ørjan brukes før noen
+gjentas, og samme klipp spilles ikke rett etter seg selv ved rundeskifte.
+Olas to klipp veksler, med tilfeldig første klipp. Arnt og Ørjan deler sin
+runde. Bare lydrekkefølgen lagres lokalt på enheten, slik at den overlever
+sideoppdatering; dette er ikke lokal lagring av poeng eller PIN.
+En annen enhet har sin egen lydrekkefølge. Hvis nettleseren blokkerer denne
+lagringen, beholdes rekkefølgen så lenge siden er åpen.
 Lyden starter først etter serverens
 bekreftelse, én gang per registrering (ikke per poeng). Import, oppdatering
 og angring er stille.
