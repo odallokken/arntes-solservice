@@ -24,16 +24,17 @@ class Element {
   options = [];
   children = [];
   listeners = {};
+  attributes = {};
   classList = { add() {}, remove() {}, contains() { return false; } };
   addEventListener(name, listener) { this.listeners[name] = listener; }
-  async fire(name) { await this.listeners[name]?.({ preventDefault() {} }); }
+  async fire(name, details = {}) { await this.listeners[name]?.({ preventDefault() {}, ...details }); }
   replaceChildren(...children) { this.options = children; this.children = children; }
   append(...children) { this.children.push(...children); }
-  setAttribute() {}
-  removeAttribute() {}
+  setAttribute(name, value) { this.attributes[name] = value; }
+  removeAttribute(name) { delete this.attributes[name]; }
   querySelectorAll() { return []; }
   querySelector() { return new Element(); }
-  focus() {}
+  focus() { this.focused = true; }
 }
 
 async function setup(t, storage = new Map()) {
@@ -426,4 +427,78 @@ test('statistics follow authoritative refresh, import, retries and undo without 
   await el('bgRefresh').fire('click');
   assert.equal(gammons(), '2', 'Another client’s saved game appears on refresh');
   assert(el('bgHistory').children[0].textContent.includes('Gammon'));
+});
+
+test('tab navigation maintains one active panel, keyboard order and unsaved form values', async t => {
+  const { el } = await setup(t);
+  const names = ['Overview', 'Result', 'Stats', 'History'];
+  const panels = ['bgOverviewPanel', 'bgResultPanel', 'bgStatsPanel', 'bgHistoryView'];
+  const active = name => {
+    names.forEach((view, index) => {
+      assert.equal(el('bgTab' + view).attributes['aria-selected'], String(view === name));
+      assert.equal(el('bgTab' + view).tabIndex, view === name ? 0 : -1);
+      assert.equal(el(panels[index]).hidden, view !== name);
+    });
+  };
+  await el('bgTabOverview').fire('click');
+  active('Overview');
+  await el('bgNewResult').fire('click');
+  active('Result');
+  assert(el('bgWinner').focused);
+  el('bgPointsInput').value = '8';
+  await el('bgTabResult').fire('keydown', { key: 'ArrowRight' });
+  active('Stats');
+  assert(el('bgTabStats').focused);
+  await el('bgTabStats').fire('keydown', { key: 'End' });
+  active('History');
+  await el('bgTabHistory').fire('keydown', { key: 'ArrowRight' });
+  active('Overview');
+  await el('bgTabOverview').fire('keydown', { key: 'ArrowLeft' });
+  active('History');
+  await el('bgTabHistory').fire('keydown', { key: 'Home' });
+  active('Overview');
+  assert.equal(el('bgPointsInput').value, '8', 'Navigation preserves the draft');
+  await el('bgPointsInput').fire('invalid');
+  active('Result');
+  assert.equal(el('bgCustomPoints').open, true, 'An invalid custom value becomes visible for correction');
+});
+
+test('matchup buttons open exact head-to-head stats and leaderboard handles ties honestly', async t => {
+  const { el, submit } = await setup(t);
+  assert.equal(el('bgTotals').children[1].dataset.leader, 'true');
+  assert.equal(el('bgTotals').children[1].children[2].textContent, 'I ledelsen');
+  assert.equal(el('bgHistoryEmpty').hidden, false);
+  await submit('Arnt', 3);
+  assert.equal(el('bgHistoryEmpty').hidden, true);
+  for (const index of [0, 1]) {
+    assert.equal(el('bgTotals').children[index].dataset.leader, 'true');
+    assert.equal(el('bgTotals').children[index].children[2].textContent, 'Delt ledelse');
+  }
+  for (const [index, player, opponent] of [[0, 'Arnt', 'Ola'], [1, 'Arnt', 'Ørjan'], [2, 'Ørjan', 'Ola']]) {
+    await el('bgPairs').children[index].fire('click');
+    assert.equal(el('bgStatsPlayer').value, player);
+    assert.equal(el('bgStatsOpponent').value, opponent);
+    assert.equal(el('bgStatsPanel').hidden, false);
+    assert.equal(el('bgTabStats').attributes['aria-selected'], 'true');
+    assert(el('bgTabStats').focused);
+    assert(el('bgStatsCaption').textContent.startsWith(`${player} mot ${opponent}`));
+  }
+});
+
+test('switching views during a save preserves confirmation and sound without reopening the form', async t => {
+  const { state, submit, el } = await setup(t);
+  let release;
+  state.holdSave = new Promise(resolve => { release = resolve; });
+  await el('bgTabResult').fire('click');
+  const pending = submit('Ola', 2);
+  await tick();
+  await el('bgTabStats').fire('click');
+  release();
+  await pending;
+  await waitFor(() => state.started.length === 1);
+  assert.equal(el('bgStatsPanel').hidden, false);
+  assert.equal(el('bgResultPanel').hidden, true);
+  assert.equal(el('bgResultStatus').textContent, 'Lagret: Ola +2 poeng mot Arnt.');
+  assert.equal(el('bgSoundControl').hidden, false);
+  assert.equal(el('bgStatsRows').children[1].children[1].textContent, '1');
 });

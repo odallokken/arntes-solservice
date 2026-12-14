@@ -16,6 +16,7 @@
   const SOUND_ORDER_KEY = 'solmelding_backgammon_sounds_v1';
   const SOUND_POOLS = { ola: OLA_WIN_CLIPS, others: WIN_CLIPS };
   const GAME_TYPES = ['Vanlig seier', 'Gammon', 'Backgammon'];
+  const VIEWS = { Overview: 'bgOverviewPanel', Result: 'bgResultPanel', Stats: 'bgStatsPanel', History: 'bgHistoryView' };
   const el = id => document.getElementById(id);
   const dialog = el('bgMode');
   const dateLabel = new Intl.DateTimeFormat('nb-NO', {
@@ -198,6 +199,16 @@
     if (className) element.className = className;
     return element;
   }
+  function showView(name, focus = false) {
+    for (const [view, panel] of Object.entries(VIEWS)) {
+      const selected = view === name, tab = el('bgTab' + view);
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      el(panel).hidden = !selected;
+    }
+    dialog.scrollTop = 0;
+    if (focus) el('bgTab' + name).focus();
+  }
   function gameStats(entries, player, opponent) {
     const stats = { wins: [0, 0, 0], losses: [0, 0, 0], points: [0, 0], start: [0, 0], other: [0, 0] };
     for (const entry of entries) {
@@ -234,7 +245,10 @@
       const row = node('tr'), heading = node('th', name);
       heading.scope = 'row';
       heading.append(node('small', `${index + 1} poeng`));
-      row.append(heading, node('td', String(stats.wins[index])), node('td', String(stats.losses[index])));
+      const won = node('td', String(stats.wins[index])), lost = node('td', String(stats.losses[index]));
+      won.dataset.leading = String(stats.wins[index] > stats.losses[index]);
+      lost.dataset.leading = String(stats.losses[index] > stats.wins[index]);
+      row.append(heading, won, lost);
       return row;
     }));
     el('bgStatsExcluded').textContent = `Utenfor partistatistikken (${player}–${opponent || 'motspillerne'}): `
@@ -250,20 +264,34 @@
   function render() {
     const matrix = PLAYERS.map(() => PLAYERS.map(() => 0));
     for (const entry of results) matrix[PLAYERS.indexOf(entry.winner)][PLAYERS.indexOf(entry.loser)] += entry.points;
+    const totals = matrix.map(row => row.reduce((a, b) => a + b, 0));
+    const top = Math.max(...totals), tied = totals.filter(total => total === top).length > 1;
     el('bgTotals').replaceChildren(...PLAYERS.map((name, index) => {
       const card = node('div', undefined, 'bg-total');
-      card.append(node('span', name), node('strong', String(matrix[index].reduce((a, b) => a + b, 0))));
+      card.dataset.leader = String(totals[index] === top);
+      card.append(node('span', name), node('strong', String(totals[index])),
+        node('small', totals[index] === top ? (tied ? 'Delt ledelse' : 'I ledelsen') : 'poeng'));
       return card;
     }));
     el('bgPairs').replaceChildren(...[[0, 1], [0, 2], [2, 1]].map(([a, b]) => {
-      const pair = node('div', undefined, 'bg-pair');
-      pair.setAttribute('role', 'group');
-      pair.setAttribute('aria-label', `${PLAYERS[a]}: ${matrix[a][b]} poeng mot ${PLAYERS[b]}. ${PLAYERS[b]}: ${matrix[b][a]} poeng mot ${PLAYERS[a]}.`);
-      pair.append(node('span', PLAYERS[a]), node('strong', `${matrix[a][b]} – ${matrix[b][a]}`), node('span', PLAYERS[b]));
+      const pair = node('button', undefined, 'bg-pair');
+      pair.type = 'button';
+      pair.setAttribute('aria-label', `${PLAYERS[a]}: ${matrix[a][b]} poeng mot ${PLAYERS[b]}. ${PLAYERS[b]}: ${matrix[b][a]} poeng mot ${PLAYERS[a]}. Vis statistikk.`);
+      const arrow = node('span', '→', 'bg-pair-arrow');
+      arrow.setAttribute('aria-hidden', 'true');
+      pair.append(node('span', PLAYERS[a]), node('strong', `${matrix[a][b]} – ${matrix[b][a]}`), node('span', PLAYERS[b]), arrow);
+      pair.addEventListener('click', () => {
+        el('bgStatsPlayer').value = PLAYERS[a];
+        updateStatsOpponent();
+        el('bgStatsOpponent').value = PLAYERS[b];
+        renderStats();
+        showView('Stats', true);
+      });
       return pair;
     }));
     const history = results.filter(entry => !entry.seed);
     el('bgHistoryCount').textContent = `(${history.length})`;
+    el('bgHistoryEmpty').hidden = history.length > 0;
     el('bgHistory').replaceChildren(...history.reverse().map(entry => {
       const type = GAME_TYPES[entry.points - 1] || 'Andre poeng';
       const item = node('li', `${entry.winner} +${entry.points} mot ${entry.loser} · ${type}`);
@@ -278,6 +306,7 @@
     if (!pin || busy) return;
     const current = generation;
     setBusy(true);
+    status('', false, 'bgResultStatus');
     status('Henter felles poeng …');
     try {
       const next = await api('GET');
@@ -299,6 +328,8 @@
   async function save(method, entry, message, statusId) {
     const current = generation;
     setBusy(true);
+    status('', false, 'bgStatus');
+    if (statusId !== 'bgResultStatus') status('', false, 'bgResultStatus');
     status('Lagrer på serveren …', false, statusId);
     try {
       const next = await api(method, entry);
@@ -346,7 +377,7 @@
     el('bgPin').value = '';
     el('bgPin').removeAttribute('aria-invalid');
     el('bgPinError').textContent = '';
-    el('bgHistoryPanel').open = false;
+    showView('Overview');
     solStopMusic();
     solStopNonnaSpeech();
     dialog.showModal();
@@ -421,6 +452,29 @@
   });
   el('bgRetry').addEventListener('click', load);
   el('bgRefresh').addEventListener('click', load);
+  for (const [index, name] of Object.keys(VIEWS).entries()) {
+    const tab = el('bgTab' + name);
+    tab.addEventListener('click', () => showView(name));
+    tab.addEventListener('keydown', event => {
+      const views = Object.keys(VIEWS);
+      let next;
+      if (event.key === 'ArrowRight') next = (index + 1) % views.length;
+      else if (event.key === 'ArrowLeft') next = (index + views.length - 1) % views.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = views.length - 1;
+      else return;
+      event.preventDefault();
+      showView(views[next], true);
+    });
+  }
+  el('bgNewResult').addEventListener('click', () => {
+    showView('Result');
+    el('bgWinner').focus();
+  });
+  el('bgPointsInput').addEventListener('invalid', () => {
+    showView('Result');
+    el('bgCustomPoints').open = true;
+  });
   el('bgSoundControl').addEventListener('click', () => {
     if (retrySound) void playWinSound(prepareWinSound(retrySound));
     else stopWinSound();
@@ -504,6 +558,8 @@
     stopWinSound();
     const current = generation;
     setBusy(true);
+    status('', false, 'bgStatus');
+    status('', false, 'bgResultStatus');
     let count = 0;
     const total = legacy.length;
     try {

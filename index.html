@@ -992,7 +992,7 @@
 <dialog id="bgMode" aria-labelledby="bgTitle">
   <div class="bg-toolbar">
     <button type="button" id="bgClose">← Solhjørnet</button>
-    <span>Klubbrommet</span>
+    <span>Arntes solservice</span>
   </div>
   <div class="bg-content">
     <div class="bg-board" aria-hidden="true">
@@ -1026,7 +1026,8 @@
         </g>
       </svg>
     </div>
-    <h2 id="bgTitle" tabindex="-1">Backgammon</h2>
+    <p class="bg-eyebrow">Klubbrommet</p>
+    <h2 id="bgTitle" tabindex="-1">Backgammon<span class="bg-title-dot" aria-hidden="true">.</span></h2>
     <p class="bg-muted bg-intro">Gode kast. Litt rivalisering. Full kontroll på poengene.</p>
 
     <form id="bgPinForm" class="bg-panel">
@@ -1039,46 +1040,67 @@
     </form>
 
     <section id="bgScores" hidden aria-label="Poengtavle">
-      <p class="bg-local">Felles poengtavle · lagres på serveren.</p>
+      <div class="bg-score-tools">
+        <p class="bg-local">Tre spillere. Én poengtavle.</p>
+        <button id="bgRefresh" type="button" aria-label="Hent siste poeng fra serveren"><span aria-hidden="true">↻</span> Oppdater</button>
+      </div>
       <p id="bgStatus" role="status" aria-live="polite"></p>
-      <button id="bgRefresh" type="button">Oppdater poeng</button>
       <button id="bgRetry" type="button" hidden>Prøv å lese poengene igjen</button>
+      <div class="bg-feedback">
+        <p id="bgResultStatus" role="status" aria-live="polite"></p>
+        <p id="bgSoundStatus" role="status" aria-live="polite"></p>
+        <button id="bgSoundControl" type="button" hidden>Stopp lyd</button>
+      </div>
       <div id="bgScoreData" hidden>
-        <section aria-labelledby="bgTotalsTitle">
-          <h3 id="bgTotalsTitle">Poeng vunnet totalt</h3>
-          <div id="bgTotals" class="bg-totals"></div>
+        <div class="bg-tabs" role="tablist" aria-label="Backgammonvisning">
+          <button type="button" role="tab" id="bgTabOverview" aria-controls="bgOverviewPanel" aria-selected="true">Oversikt</button>
+          <button type="button" role="tab" id="bgTabResult" aria-controls="bgResultPanel" aria-selected="false" tabindex="-1">Registrer</button>
+          <button type="button" role="tab" id="bgTabStats" aria-controls="bgStatsPanel" aria-selected="false" tabindex="-1">Statistikk</button>
+          <button type="button" role="tab" id="bgTabHistory" aria-controls="bgHistoryView" aria-selected="false" tabindex="-1">Historikk</button>
+        </div>
+        <section id="bgOverviewPanel" role="tabpanel" aria-labelledby="bgTabOverview">
+          <div class="bg-section-heading">
+            <h3 id="bgTotalsTitle">Poengtavlen</h3>
+            <span class="bg-muted">Totalpoeng</span>
+          </div>
+          <div id="bgTotals" class="bg-totals" role="group" aria-labelledby="bgTotalsTitle"></div>
+          <button id="bgNewResult" class="bg-primary bg-new-result" type="button"><span aria-hidden="true">＋</span> Registrer resultat</button>
+          <div class="bg-section-heading">
+            <h3 id="bgPairsTitle">Innbyrdes</h3>
+            <span class="bg-muted">Velg et oppgjør</span>
+          </div>
+          <div id="bgPairs" class="bg-pairs" role="group" aria-labelledby="bgPairsTitle"></div>
+          <p class="bg-footnote">Inkluderer startpoeng. Alle resultater lagres på serveren.</p>
         </section>
-        <form id="bgResultForm" class="bg-panel">
-          <h3>Nytt resultat</h3>
-          <fieldset id="bgResultFields">
-            <legend class="bg-sr-only">Registrer poeng til vinneren</legend>
-            <div class="bg-players">
-              <div><label for="bgWinner">Poeng til</label><select id="bgWinner" required></select></div>
-              <div><label for="bgLoser">Motspiller</label><select id="bgLoser" required></select></div>
-            </div>
-            <label for="bgPointsInput">Antall poeng</label>
-            <div class="bg-points-row">
-              <input id="bgPointsInput" type="number" inputmode="numeric" min="1" step="1" value="1" required aria-describedby="bgPointsHelp">
-              <div class="bg-quick" role="group" aria-label="Velg poeng">
-                <button type="button" data-bg-points="1" aria-pressed="true" aria-label="1 poeng, vanlig seier">1</button>
-                <button type="button" data-bg-points="2" aria-pressed="false" aria-label="2 poeng, gammon">2</button>
-                <button type="button" data-bg-points="3" aria-pressed="false" aria-label="3 poeng, backgammon">3</button>
+        <section id="bgResultPanel" role="tabpanel" aria-labelledby="bgTabResult" hidden>
+          <form id="bgResultForm" class="bg-panel bg-entry">
+            <p class="bg-eyebrow">Neste kapittel i rivaliseringen</p>
+            <h3>Nytt resultat</h3>
+            <fieldset id="bgResultFields">
+              <legend class="bg-sr-only">Registrer poeng til vinneren</legend>
+              <div class="bg-players">
+                <div><label for="bgWinner">Vinner</label><select id="bgWinner" required></select></div>
+                <div><label for="bgLoser">Motspiller</label><select id="bgLoser" required></select></div>
               </div>
-            </div>
-            <p id="bgPointsHelp" class="bg-muted">1 = vanlig seier · 2 = gammon · 3 = backgammon. Registrer ett parti om gangen.</p>
-            <p id="bgResultPreview" class="bg-muted"></p>
-            <button class="bg-primary" type="submit">Legg til resultat</button>
-          </fieldset>
-          <p id="bgResultStatus" role="status" aria-live="polite"></p>
-          <p id="bgSoundStatus" role="status" aria-live="polite"></p>
-          <button id="bgSoundControl" type="button" hidden>Stopp lyd</button>
-        </form>
-        <section aria-labelledby="bgPairsTitle">
-          <h3 id="bgPairsTitle">Innbyrdes poeng</h3>
-          <p class="bg-muted">Poeng hver spiller har vunnet mot den andre.</p>
-          <div id="bgPairs" class="bg-pairs"></div>
+              <p class="bg-field-label" id="bgGameTypeLabel">Seiertype</p>
+              <div class="bg-quick" role="group" aria-labelledby="bgGameTypeLabel">
+                <button type="button" data-bg-points="1" aria-pressed="true" aria-label="1 poeng, vanlig seier"><strong>1</strong><span>Vanlig seier</span></button>
+                <button type="button" data-bg-points="2" aria-pressed="false" aria-label="2 poeng, gammon"><strong>2</strong><span>Gammon</span></button>
+                <button type="button" data-bg-points="3" aria-pressed="false" aria-label="3 poeng, backgammon"><strong>3</strong><span>Backgammon</span></button>
+              </div>
+              <details class="bg-custom-points" id="bgCustomPoints">
+                <summary>Andre poeng</summary>
+                <label for="bgPointsInput">Antall poeng</label>
+                <input id="bgPointsInput" type="number" inputmode="numeric" min="1" step="1" value="1" required aria-describedby="bgPointsHelp">
+              </details>
+              <p id="bgPointsHelp" class="bg-muted">Registrer ett parti om gangen. Andre poeng over 3 teller bare i poengtavlen.</p>
+              <p id="bgResultPreview" class="bg-muted"></p>
+              <button class="bg-primary" type="submit">Legg til resultat</button>
+            </fieldset>
+          </form>
         </section>
-        <section class="bg-panel" aria-labelledby="bgStatsTitle">
+        <section id="bgStatsPanel" role="tabpanel" aria-labelledby="bgTabStats" hidden>
+          <p class="bg-eyebrow">Bak poengene</p>
           <h3 id="bgStatsTitle">Spillerstatistikk</h3>
           <div class="bg-players">
             <div><label for="bgStatsPlayer">Spiller</label><select id="bgStatsPlayer"></select></div>
@@ -1091,25 +1113,32 @@
             <thead><tr><th scope="col">Seiertype</th><th id="bgStatsWinner" scope="col"></th><th id="bgStatsRival" scope="col"></th></tr></thead>
             <tbody id="bgStatsRows"></tbody>
           </table>
-          <p id="bgStatsHelp" class="bg-muted">Hver registrering med 1–3 poeng telles som ett parti. Startpoeng og registreringer over 3 poeng mangler seiertype og er bare med i poengtavlen, ikke her.</p>
-          <p id="bgStatsExcluded" class="bg-muted"></p>
+          <details class="bg-stat-notes">
+            <summary>Om tallene</summary>
+            <p id="bgStatsHelp" class="bg-muted">Hver registrering med 1–3 poeng telles som ett parti. Startpoeng og registreringer over 3 poeng mangler seiertype og er bare med i poengtavlen, ikke her.</p>
+            <p id="bgStatsExcluded" class="bg-muted"></p>
+          </details>
         </section>
-        <details class="bg-panel" id="bgHistoryPanel">
-          <summary>Registreringer <span id="bgHistoryCount"></span></summary>
-          <p class="bg-muted">Startpoengene er inkludert. Nye resultater vises under.</p>
-          <ol id="bgHistory"></ol>
-          <button type="button" id="bgUndo" disabled>Angre siste registrering</button>
-          <p id="bgUndoStatus" role="status" aria-live="polite"></p>
-        </details>
-        <details class="bg-panel">
-          <summary>Flytt gamle resultater</summary>
-          <p class="bg-muted">Importer bare nye registreringer fra den gamle poengtavlen. Startpoengene er allerede med. Samme registrering importeres ikke to ganger.</p>
-          <label for="bgImportFile">Velg sikkerhetskopi (JSON)</label>
-          <input id="bgImportFile" type="file" accept=".json,application/json">
-          <p id="bgImportInfo" class="bg-muted"></p>
-          <button id="bgImport" type="button" disabled>Importer resultater</button>
-          <p id="bgImportStatus" role="status" aria-live="polite"></p>
-        </details>
+        <section id="bgHistoryView" role="tabpanel" aria-labelledby="bgTabHistory" hidden>
+          <section id="bgHistoryPanel">
+            <p class="bg-eyebrow">Parti for parti</p>
+            <h3>Historikk <span id="bgHistoryCount"></span></h3>
+            <p class="bg-muted">Registrerte resultater, med det nyeste først.</p>
+            <p id="bgHistoryEmpty" class="bg-empty" hidden>Ingen partier registrert ennå. Det første resultatet starter historien.</p>
+            <ol id="bgHistory"></ol>
+            <button type="button" id="bgUndo" disabled>Angre siste registrering</button>
+            <p id="bgUndoStatus" role="status" aria-live="polite"></p>
+          </section>
+          <details class="bg-panel">
+            <summary>Flytt gamle resultater</summary>
+            <p class="bg-muted">Importer bare nye registreringer fra den gamle poengtavlen. Startpoengene er allerede med. Samme registrering importeres ikke to ganger.</p>
+            <label for="bgImportFile">Velg sikkerhetskopi (JSON)</label>
+            <input id="bgImportFile" type="file" accept=".json,application/json">
+            <p id="bgImportInfo" class="bg-muted"></p>
+            <button id="bgImport" type="button" disabled>Importer resultater</button>
+            <p id="bgImportStatus" role="status" aria-live="polite"></p>
+          </details>
+        </section>
       </div>
     </section>
   </div>

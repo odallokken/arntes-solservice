@@ -247,9 +247,20 @@ poengene mot den andre): Arnt–Ola **18**, Arnt–Ørjan **5**, Ørjan–Arnt *
 Ørjan–Ola **16**, Ola–Arnt **22**, Ola–Ørjan **4**. Den viser både totalpoeng
 og begge sider av hvert oppgjør.
 
-Velg **Poeng til**, **Motspiller** og antall poeng, og trykk **Legg til resultat**.
-Snarveier for 1, 2 og 3 poeng gjør vanlig registrering raskere; andre positive
-heltall kan skrives inn. Under **Registreringer** vises nye resultater med
+Rommet har fire visninger: **Oversikt**, **Registrer**, **Statistikk** og
+**Historikk**. Oversikten prioriterer store poengtall, markerer ledelse
+(og delt ledelse), og lar deg trykke på et innbyrdes oppgjør for å åpne den
+tilhørende statistikken. Fanene kan betjenes med piltaster, Home og End.
+Det mørkeblå/gylne grensesnittet bruker kompakte oppgjør og tydelig tallhierarki
+inspirert av [FotMob](https://www.fotmob.com/) og
+[KeepTheScore](https://keepthescore.com/), uten deres grafikk eller kode.
+
+Trykk **Registrer resultat**, velg **Vinner**, **Motspiller** og seiertype,
+og trykk **Legg til resultat**. Store valg for 1, 2 og 3 poeng gjør vanlig
+registrering raskere; andre positive heltall kan skrives inn under
+**Andre poeng**. Et uferdig resultat beholdes når du bytter fane.
+Lagringsbekreftelse og lydkontroll er tilgjengelige uansett aktiv fane.
+Under **Historikk** vises nye resultater med
 norsk dato og klokkeslett fra serveren, uavhengig av klokken på telefonen.
 Importerte resultater beholder sine opprinnelige tidspunkter.
 **Angre siste registrering** fjerner den siste nye
