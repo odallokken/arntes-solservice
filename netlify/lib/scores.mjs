@@ -1,7 +1,19 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const PLAYERS = ['Arnt', 'Ola', 'Ørjan'];
 const KEY = 'scoreboard';
+const SESSION_SECONDS = 30 * 24 * 60 * 60;
+const COOKIE = 'club_session';
+
+function sessionCookie(request, token) {
+  const url = new URL(request.url);
+  const local = url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname);
+  return `${COOKIE}=${token}; Path=/.netlify/functions/scores; Max-Age=${token ? SESSION_SECONDS : 0}; HttpOnly; SameSite=Lax${local ? '' : '; Secure'}`;
+}
+
+function sessionId(token, pin) {
+  return createHmac('sha256', token).update(pin).digest('hex');
+}
 const ID = /^[a-zA-Z0-9-]{1,80}$/;
 const START = [
   ['Arnt', 'Ola', 18], ['Arnt', 'Ørjan', 5], ['Ørjan', 'Arnt', 6],
@@ -79,6 +91,10 @@ function publicData(data) {
 function validate(data) {
   if (!data || ![1, 2].includes(data.version) || !Array.isArray(data.results) || !Array.isArray(data.deleted)) {
     throw new Error('Invalid stored scoreboard');
+  }
+  if (data.sessions !== undefined && (!Array.isArray(data.sessions)
+      || data.sessions.some(session => !session || !/^[a-f0-9]{64}$/.test(session.id) || !validTimestamp(session.expires)))) {
+    throw new Error('Invalid stored sessions');
   }
   const ids = new Set();
   const sums = new Map(PLAYERS.map(name => [name, 0]));
@@ -183,12 +199,25 @@ export async function handleScores(request, store, pin) {
     if (origin && origin !== new URL(request.url).origin) throw new HttpError(403, 'Denne nettsiden har ikke tilgang.');
     if (!/^\d{4}$/.test(pin || '')) throw new HttpError(503, 'Poengtjenesten er ikke ferdig konfigurert.');
     const digest = text => createHash('sha256').update(text).digest();
-    if (!timingSafeEqual(digest(request.headers.get('X-Scores-Pin') || ''), digest(pin))) {
+    const action = request.headers.get('X-Scores-Session');
+    const login = action === 'login', logout = action === 'logout';
+    if (action !== null && ((!login && !logout) || request.method !== 'POST')) {
+      throw new HttpError(400, 'Ugyldig økthandling.');
+    }
+    const supplied = request.headers.get('X-Scores-Pin');
+    const token = request.headers.get('Cookie')?.match(/(?:^|;\s*)club_session=([a-f0-9]{64})(?:;|$)/)?.[1];
+    const id = token && sessionId(token, pin);
+    if ((login || supplied !== null) && !timingSafeEqual(digest(supplied || ''), digest(pin))) {
       throw new HttpError(401, 'Feil PIN-kode.');
     }
+    if (logout && !id) {
+      headers['Set-Cookie'] = sessionCookie(request, '');
+      return new Response(JSON.stringify({ loggedOut: true }), { headers });
+    }
+    if (supplied === null && !id && !logout) throw new HttpError(401, 'Logg inn med PIN-koden.');
     if (!['GET', 'POST', 'DELETE'].includes(request.method)) throw new HttpError(405, 'Ukjent handling.');
     let input, preserveTimestamp = false;
-    if (request.method !== 'GET') {
+    if (request.method !== 'GET' && !action) {
       input = await body(request);
       if (!input || typeof input.id !== 'string' || !ID.test(input.id) || input.id.startsWith('seed-')) {
         throw new HttpError(400, 'Ugyldig registrering.');
@@ -208,11 +237,27 @@ export async function handleScores(request, store, pin) {
     }
     for (let attempt = 0; attempt < 5; attempt++) {
       const { data, etag } = await read(store);
+      const now = Date.now();
+      const sessions = (data.sessions || []).filter(session => session.expires > now);
+      if (!logout && supplied === null && !sessions.some(session => session.id === id)) {
+        throw new HttpError(401, 'Økten er utløpt. Logg inn på nytt.');
+      }
       const migrated = data.version === 1;
       if (migrated) migrate(data);
-      const changed = request.method !== 'GET' && apply(data, request.method, input, preserveTimestamp);
+      let changed = false, cookie;
+      if (login || logout) {
+        data.sessions = sessions.filter(session => session.id !== id);
+        cookie = login ? randomBytes(32).toString('hex') : '';
+        if (login) data.sessions.push({ id: sessionId(cookie, pin), expires: now + SESSION_SECONDS * 1000 });
+        changed = login || data.sessions.length !== sessions.length;
+      } else if (request.method !== 'GET') {
+        changed = apply(data, request.method, input, preserveTimestamp);
+      }
       validate(data);
-      const response = () => new Response(JSON.stringify(publicData(data)), { headers });
+      const response = () => {
+        if (cookie !== undefined) headers['Set-Cookie'] = sessionCookie(request, cookie);
+        return new Response(JSON.stringify(logout ? { loggedOut: true } : publicData(data)), { headers });
+      };
       if (!migrated && !changed) return response();
       // Conditional writes keep simultaneous phone updates from overwriting each other.
       const saved = await store.setJSON(KEY, data, { onlyIfMatch: etag });

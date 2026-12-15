@@ -59,6 +59,37 @@ test('initializes all six server scores once and validates PIN before storage ac
   assert.equal(config.rateLimit.action, 'rate_limit');
 });
 
+test('30-day sessions are private, expire without renewal and can be revoked per browser', async () => {
+  const store = new MemoryStore();
+  const login = async () => {
+    const response = await handleScores(request('POST', undefined, TEST_PIN, { 'X-Scores-Session': 'login' }), store, TEST_PIN);
+    assert.equal(response.status, 200);
+    const cookie = response.headers.get('Set-Cookie');
+    assert.match(cookie, /Max-Age=2592000; HttpOnly; SameSite=Lax; Secure/);
+    assert.equal('sessions' in await response.json(), false);
+    return cookie.split(';')[0];
+  };
+  const sessionRequest = (cookie, method = 'GET', headers = {}, pin = TEST_PIN) =>
+    handleScores(new Request(URL, { method, headers: { Cookie: cookie, ...headers } }), store, pin);
+  const now = Date.now();
+  const first = await login(), second = await login();
+  assert.notEqual(first, second);
+  assert(!JSON.stringify(store.value).includes(first.split('=')[1]));
+  const expires = store.value.sessions[0].expires;
+  assert(expires >= now + 2592000000 && expires <= Date.now() + 2592000000);
+  assert.equal((await sessionRequest(first)).status, 200);
+  assert.equal(store.value.sessions[0].expires, expires);
+  assert.equal((await sessionRequest(first, 'GET', {}, '5678')).status, 401);
+  const logout = await sessionRequest(first, 'POST', { 'X-Scores-Session': 'logout' });
+  assert.match(logout.headers.get('Set-Cookie'), /Max-Age=0;/);
+  assert.equal((await sessionRequest(first)).status, 401);
+  assert.equal((await sessionRequest(second)).status, 200);
+  store.value.sessions[0].expires = Date.now() - 1;
+  assert.equal((await sessionRequest(second)).status, 401);
+  await login();
+  assert.equal(store.value.sessions.length, 1);
+});
+
 test('add, retry, undo and retry-after-undo never duplicate or restore points', async () => {
   const store = new MemoryStore(), result = entry();
   await call(store, 'POST', result);

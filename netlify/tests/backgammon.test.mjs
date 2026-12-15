@@ -107,14 +107,19 @@ async function setup(t, storage = new Map(), { hash = '', unlock = true } = {}) 
       if (state.failAudio) return new Response(null, { status: 404 });
       return new Response(new Uint8Array([1, 2, 3]));
     }
-    if (options.method === 'POST') {
+    const scoreWrite = options.method === 'POST' && !options.headers['X-Scores-Session'];
+    if (scoreWrite) {
       state.events.push('save');
       if (state.holdSave) await state.holdSave;
       if (state.failSave) throw new Error('Storage unavailable');
     }
     state.requests.push(options);
-    const response = await handleScores(new Request('https://scores.example' + url, options), store, '0478');
-    if (options.method === 'POST' && state.loseResponse) {
+    const request = new Request('https://scores.example' + url, options);
+    if (state.cookie) request.headers.set('Cookie', state.cookie);
+    const response = await handleScores(request, store, '0478');
+    const cookie = response.headers.get('Set-Cookie');
+    if (cookie) state.cookie = cookie.includes('Max-Age=0;') ? '' : cookie.split(';')[0];
+    if (scoreWrite && state.loseResponse) {
       state.loseResponse = false;
       throw new Error('Response lost after write');
     }
@@ -172,6 +177,7 @@ async function setup(t, storage = new Map(), { hash = '', unlock = true } = {}) 
     exitSolMode() { state.solExits++; el('bgMode').close(); },
   });
   t.after(async () => { await el('bgMode').fire('close'); });
+  if (hash === '#backgammon') await tick();
   if (unlock) {
     el('bgMode').showModal();
     el('bgPin').value = '0478';
@@ -390,7 +396,7 @@ test('modal Back protects unlocked scores even when the browser forces the dialo
   assert.equal(el('bgMode').open, true);
   assert.equal(el('bgScores').hidden, false);
   assert.equal(el('bgOverviewPanel').hidden, false);
-  assert.equal(state.requests.length, 1);
+  assert.equal(state.requests.length, 2);
   await el('bgClose').fire('click');
   assert.equal(el('bgMode').open, false);
 });
@@ -474,14 +480,15 @@ test('a late photo load keeps the reveal pending until the image is ready', asyn
   assert.equal(el('bgLuckPhotoStatus').textContent, '');
 });
 
-test('direct link opens the PIN screen without fetching scores or bypassing authentication', async t => {
+test('direct link checks for a session but shows no scores without authentication', async t => {
   const { state, el, window } = await setup(t, new Map(), { hash: '#backgammon', unlock: false });
   assert.equal(el('bgMode').open, true);
   assert.equal(el('bgPinForm').hidden, false);
   assert.equal(el('bgScores').hidden, true);
   assert.equal(el('bgBack').hidden, true, 'Overview navigation is unavailable before PIN approval');
   assert(el('bgPin').focused);
-  assert.equal(state.requests.length, 0);
+  assert.equal(state.requests.length, 1);
+  assert.equal(state.requests[0].headers['X-Scores-Pin'], undefined);
   el('bgPin').value = 'wrong';
   await el('bgPinForm').fire('submit');
   assert.equal(el('bgPin').attributes['aria-invalid'], 'true');
@@ -505,6 +512,7 @@ test('fragment navigation opens and closes the room while preserving unrelated a
   assert.equal(el('bgMode').open, false);
   window.location.hash = '#backgammon';
   await window.fire('hashchange');
+  await tick();
   assert.equal(el('bgMode').open, true);
   el('bgPin').value = '0478';
   await el('bgPinForm').fire('submit');
@@ -517,9 +525,44 @@ test('fragment navigation opens and closes the room while preserving unrelated a
   const requests = state.requests.length;
   window.location.hash = '#backgammon';
   await window.fire('hashchange');
+  await tick();
   assert.equal(el('bgMode').open, true);
-  assert.equal(el('bgPinForm').hidden, false, 'Returning to the link requires PIN again');
-  assert.equal(state.requests.length, requests);
+  assert.equal(el('bgPinForm').hidden, true, 'Returning with a valid cookie restores the room');
+  assert.equal(state.requests.length, requests + 1);
+});
+
+test('leaving keeps this browser signed in, while explicit logout revokes the session', async t => {
+  const { state, el, window, submit } = await setup(t, new Map(), { hash: '#backgammon' });
+  const reopen = async () => {
+    await el('bgClose').fire('click');
+    window.location.hash = '#backgammon';
+    await window.fire('hashchange');
+    await tick();
+  };
+  await reopen();
+  assert.equal(el('bgScores').hidden, false);
+  await submit('Ola');
+  assert.equal(state.saved.results.length, 7);
+  assert.equal(state.requests.filter(request => request.headers['X-Scores-Pin']).length, 1);
+  await el('bgLogout').fire('click');
+  assert.equal(state.saved.sessions.length, 0);
+  assert.equal(el('bgScores').hidden, true);
+  assert.equal(el('bgPinForm').hidden, false);
+  assert.equal(el('bgPin').value, '');
+  await reopen();
+  assert.equal(el('bgPinForm').hidden, false);
+  assert.equal(el('bgScores').hidden, true);
+});
+
+test('an expired session locks the room on the next score request without saving', async t => {
+  const { state, el, submit } = await setup(t);
+  state.saved.sessions[0].expires = Date.now() - 1;
+  await submit('Ola');
+  assert.equal(state.saved.results.length, 6);
+  assert.equal(el('bgPinForm').hidden, false);
+  assert.equal(el('bgScores').hidden, true);
+  assert.match(el('bgPinError').textContent, /utløpt/);
+  assert.equal(el('bgPin').disabled, false);
 });
 
 test('Arnt and Ørjan share shuffled rounds of all 16 clips without repeats, even with fixed randomness', async t => {

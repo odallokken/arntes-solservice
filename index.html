@@ -1048,12 +1048,14 @@
       </button>
     </div>
 
+    <p id="bgSessionStatus" role="status" aria-live="polite"></p>
     <form id="bgPinForm" class="bg-panel">
       <label for="bgPin">Skriv inn firesifret PIN-kode</label>
       <input id="bgPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4"
         autocomplete="off" placeholder="· · · ·" required aria-describedby="bgPinError">
       <p id="bgPinError" class="bg-error" role="alert"></p>
       <button class="bg-primary" type="submit">Åpne poengtavlen</button>
+      <p class="bg-muted">Du forblir innlogget i 30 dager i denne nettleseren. Logg ut hvis du deler enheten.</p>
     </form>
 
     <section id="bgScores" hidden aria-label="Poengtavle">
@@ -1193,6 +1195,8 @@
           </details>
         </section>
       </div>
+      <button id="bgLogout" type="button">Logg ut</button>
+      <p id="bgLogoutStatus" role="status" aria-live="polite"></p>
     </section>
   </div>
   <dialog id="bgLuckPhoto" aria-labelledby="bgLuckPhotoTitle">

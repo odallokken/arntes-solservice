@@ -118,6 +118,8 @@
 #bgMode #bgPin::placeholder { color: #8193a6; letter-spacing: .28em; text-indent: .28em; }
 #bgMode #bgPin[aria-invalid="true"] { border-color: #ffb8a4; }
 #bgMode #bgPinError:empty { min-height: 0; margin: 18px 0 0; }
+#bgMode #bgPinForm .bg-muted { margin: 14px 0 0; font-size: .75rem; }
+#bgMode #bgLogout { display: block; margin: 24px auto 0; color: var(--bg-muted); background: transparent; }
 #bgMode .bg-error, #bgMode [role="status"][data-error="true"] { color: #ffb8a4; }
 #bgMode .bg-error { min-height: 1.5em; margin: 8px 0; font-size: .85rem; }
 #bgMode [role="status"] { margin: 8px 0 14px; font-size: .8rem; color: #b6dfc9; }

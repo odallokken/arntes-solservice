@@ -28,7 +28,7 @@
     timeZone: 'Europe/Oslo', day: 'numeric', month: 'short', year: 'numeric',
     hour: '2-digit', minute: '2-digit',
   });
-  let lastNonna = null, taps = 0, returnFocus = null, pin = '', results = [], legacy = [];
+  let lastNonna = null, taps = 0, returnFocus = null, unlocked = false, results = [], legacy = [];
   let generation = 0, busy = false, pendingResult = null, pendingUndo = null;
   let rating = null;
   const ratingLabel = value => value.toLocaleString('nb-NO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -234,7 +234,7 @@
   function setBusy(value) {
     busy = value;
     el('bgResultFields').disabled = value;
-    for (const id of ['bgRefresh', 'bgRetry', 'bgImportFile']) el(id).disabled = value;
+    for (const id of ['bgRefresh', 'bgRetry', 'bgImportFile', 'bgLogout']) el(id).disabled = value;
     el('bgPinForm').querySelector('button').disabled = value;
     el('bgPin').disabled = value;
     el('bgUndo').disabled = value || !results.some(entry => !entry.seed);
@@ -265,12 +265,17 @@
     results = data.results;
     rating = data.rating;
   }
-  async function api(method, data, enteredPin = pin) {
+  async function api(method, data, action, enteredPin) {
+    const current = generation;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
     try {
       const response = await fetch(API, {
-        method, headers: { 'X-Scores-Pin': enteredPin, ...(data ? { 'Content-Type': 'application/json' } : {}) },
+        method, credentials: 'same-origin', headers: {
+          ...(action ? { 'X-Scores-Session': action } : {}),
+          ...(action === 'login' ? { 'X-Scores-Pin': enteredPin } : {}),
+          ...(data ? { 'Content-Type': 'application/json' } : {}),
+        },
         body: data ? JSON.stringify(data) : undefined, signal: controller.signal, cache: 'no-store',
       });
       if (!response.headers.get('Content-Type')?.includes('application/json')) {
@@ -279,7 +284,15 @@
           : 'Poengtjenesten er ikke tilgjengelig. Siden må åpnes fra Netlify.');
       }
       const result = await response.json();
+      if (response.status === 401 && !action && current === generation) {
+        if (!unlocked) return null;
+        lockRoom('Økten er utløpt. Logg inn på nytt. Kontroller siste resultat før du prøver igjen.');
+      }
       if (!response.ok) throw new Error(result.error || 'Poengtjenesten svarte med en feil.');
+      if (action === 'logout') {
+        if (!result.loggedOut) throw new Error('Utloggingen ble ikke bekreftet.');
+        return;
+      }
       parseResults(result);
       if (!result.rating || result.rating.version !== 1
           || PLAYERS.some(name => !Number.isFinite(result.rating.current?.[name]) || !Number.isFinite(result.rating.base?.[name]))) {
@@ -421,7 +434,7 @@
     renderStats();
   }
   async function load() {
-    if (!pin || busy) return;
+    if (!unlocked || busy) return;
     const current = generation;
     setBusy(true);
     status('', false, 'bgResultStatus');
@@ -488,10 +501,12 @@
     el('bgImportInfo').textContent = legacy.length ? `${legacy.length} gamle registreringer er klare til import.` : 'Ingen nye registreringer å importere.';
     el('bgImport').disabled = busy || !legacy.length;
   }
-  function open(nonna) {
+  function lockRoom(message = '') {
     generation++;
-    returnFocus = nonna;
-    pin = '';
+    unlocked = false;
+    stopWinSound();
+    if (luckFrame !== null) finishLuck();
+    closeLuckPhoto();
     setBusy(false);
     dialog.classList.remove('is-unlocked');
     el('bgPinForm').hidden = false;
@@ -499,14 +514,27 @@
     el('bgBack').hidden = true;
     el('bgPin').value = '';
     el('bgPin').removeAttribute('aria-invalid');
-    el('bgPinError').textContent = '';
+    el('bgPinError').textContent = message;
+    status('', false, 'bgSessionStatus');
+    el('bgLuckMeter').open = false;
+    showView('Overview');
+    el('bgPin').focus();
+  }
+  function open(nonna) {
+    generation++;
+    returnFocus = nonna;
+    unlocked = false;
+    dialog.classList.remove('is-unlocked');
+    el('bgPinForm').hidden = true;
+    el('bgScores').hidden = true;
+    el('bgBack').hidden = true;
     el('bgLuckMeter').open = false;
     showView('Overview');
     solStopMusic();
     solStopNonnaSpeech();
     dialog.showModal();
     dialog.scrollTop = 0;
-    el('bgPin').focus();
+    void signIn();
   }
   document.addEventListener('click', event => {
     if (dialog.open) return;
@@ -523,7 +551,7 @@
   }, true);
   document.addEventListener('keydown', event => { if (event.key === 'Escape') resetTaps(); });
   function backToOverview() {
-    if (!pin) return;
+    if (!unlocked) return;
     if (luckFrame !== null) finishLuck();
     closeLuckPhoto();
     el('bgLuckMeter').open = false;
@@ -535,7 +563,7 @@
   // Android can send Back to the modal instead of traversing browser history.
   let restoreAfterCancel = false;
   dialog.addEventListener('cancel', event => {
-    if (!pin) return;
+    if (!unlocked) return;
     event.preventDefault();
     restoreAfterCancel = !event.cancelable;
     backToOverview();
@@ -548,7 +576,7 @@
     history.pushState({ clubRoom: true, previous: history.state }, '', base + '#backgammon');
   }
   window.addEventListener('popstate', () => {
-    if (!dialog.open || !pin || (window.location.hash && window.location.hash !== '#backgammon')) return;
+    if (!dialog.open || !unlocked || (window.location.hash && window.location.hash !== '#backgammon')) return;
     keepRoomInHistory();
     backToOverview();
   });
@@ -559,7 +587,7 @@
     el('solHero').focus();
   });
   dialog.addEventListener('close', () => {
-    if (restoreAfterCancel && pin) {
+    if (restoreAfterCancel && unlocked) {
       restoreAfterCancel = false;
       dialog.showModal();
       backToOverview();
@@ -569,7 +597,7 @@
     stopWinSound();
     if (luckFrame !== null) finishLuck();
     closeLuckPhoto();
-    pin = '';
+    unlocked = false;
     setBusy(false);
     resetTaps();
     el('bgPin').value = '';
@@ -582,17 +610,17 @@
     }
     if (returnFocus && !el('solMode').classList.contains('hidden')) returnFocus.focus({ preventScroll: true });
   });
-  el('bgPinForm').addEventListener('submit', async event => {
-    event.preventDefault();
-    if (busy) return;
-    const current = generation, enteredPin = el('bgPin').value;
+  async function signIn(enteredPin) {
+    const current = generation, restoring = enteredPin === undefined;
     setBusy(true);
-    el('bgPinError').textContent = 'Kobler til poengtavlen …';
+    if (restoring) status('Sjekker innlogging …', false, 'bgSessionStatus');
+    else el('bgPinError').textContent = 'Kobler til poengtavlen …';
     try {
-      const next = await api('GET', undefined, enteredPin);
+      const next = restoring ? await api('GET') : await api('POST', undefined, 'login', enteredPin);
       if (current !== generation) return;
+      if (!next) { lockRoom(); return; }
       keepRoomInHistory();
-      pin = enteredPin;
+      unlocked = true;
       accept(next);
       pendingUndo = null;
       render();
@@ -603,7 +631,7 @@
       el('bgBack').hidden = false;
       el('bgScoreData').hidden = false;
       el('bgRetry').hidden = true;
-      for (const id of ['bgStatus', 'bgResultStatus', 'bgUndoStatus', 'bgImportStatus']) status('', false, id);
+      for (const id of ['bgSessionStatus', 'bgStatus', 'bgResultStatus', 'bgUndoStatus', 'bgImportStatus', 'bgLogoutStatus']) status('', false, id);
       try {
         const old = localStorage.getItem(LEGACY_KEY);
         showLegacy(old ? parseResults(JSON.parse(old), true) : []);
@@ -617,8 +645,28 @@
     } catch (error) {
       if (current !== generation) return;
       console.warn('Kunne ikke åpne poengtavlen:', error);
+      if (restoring) { lockRoom(error.message); return; }
       el('bgPinError').textContent = error.message;
       el('bgPin').setAttribute('aria-invalid', 'true');
+    } finally { if (current === generation) setBusy(false); }
+  }
+  el('bgPinForm').addEventListener('submit', event => {
+    event.preventDefault();
+    if (!busy && !unlocked) return signIn(el('bgPin').value);
+  });
+  el('bgLogout').addEventListener('click', async () => {
+    if (!unlocked || busy) return;
+    const current = generation;
+    setBusy(true);
+    status('Logger ut …', false, 'bgLogoutStatus');
+    try {
+      await api('POST', undefined, 'logout');
+      if (current === generation) {
+        lockRoom();
+        status('Du er logget ut.', false, 'bgSessionStatus');
+      }
+    } catch (error) {
+      if (current === generation) status('Utloggingen er ikke bekreftet. Prøv igjen. ' + error.message, true, 'bgLogoutStatus');
     } finally { if (current === generation) setBusy(false); }
   });
   el('bgPin').addEventListener('input', () => {
@@ -679,7 +727,7 @@
   }
   el('bgResultForm').addEventListener('submit', async event => {
     event.preventDefault();
-    if (!pin || busy) return;
+    if (!unlocked || busy) return;
     const winner = el('bgWinner').value, loser = el('bgLoser').value, value = el('bgPointsInput').value;
     const points = Number(value);
     if (!PLAYERS.includes(winner) || !PLAYERS.includes(loser) || winner === loser
@@ -708,7 +756,7 @@
     }
   });
   el('bgUndo').addEventListener('click', async () => {
-    if (!pin || busy) return;
+    if (!unlocked || busy) return;
     stopWinSound();
     pendingUndo = pendingUndo || results.filter(entry => !entry.seed).at(-1);
     if (!pendingUndo) return;
@@ -734,7 +782,7 @@
     } finally { if (current === generation) setBusy(false); }
   });
   el('bgImport').addEventListener('click', async () => {
-    if (!pin || busy || !legacy.length) return;
+    if (!unlocked || busy || !legacy.length) return;
     stopWinSound();
     const current = generation;
     setBusy(true);

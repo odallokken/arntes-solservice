@@ -244,12 +244,15 @@ til **Oversikt** uten å forlate backgammon eller kreve PIN på nytt.
 Luck-O-Meter lukkes, mens uferdige resultatregistreringer beholdes.
 Den separate **Til Solservice**-knappen lukker både backgammon og eventuelt
 Solhjørnet og viser forsiden. Før innlogging kan Esc fortsatt lukke PIN-skjermen.
-Et nytt besøk krever PIN. Musikk og tale stoppes når rommet åpnes.
+Nettleseren husker innloggingen i **30 dager** fra godkjent PIN.
+**Til Solservice** beholder innloggingen. **Logg ut** nederst i rommet
+avslutter økten i denne nettleseren, ikke på andre enheter. Bruk den på
+delte enheter. Musikk og tale stoppes når rommet åpnes.
 
 **Direktelenke:** Legg til `/#backgammon` etter Netlify-domenet for å åpne
-PIN-skjermen direkte, uten å gå via Solhjørnet. Lenken kan deles eller lagres
+rommet direkte, uten å gå via Solhjørnet. Lenken kan deles eller lagres
 som bokmerke; PIN-koden skal ikke være med i adressen. Den samme serverkontrollen
-gjelder, og ingen poeng hentes før du sender inn PIN-koden. **Til Solservice**
+gjelder, og poeng vises først etter godkjent økt eller PIN. **Til Solservice**
 fjerner `#backgammon` fra adressen. **← Tilbake** beholder direktelenken.
 
 Poengtavlen starter med disse innbyrdes poengene (første spiller har vunnet
@@ -363,14 +366,18 @@ Solhjørnets bakgrunnsmusikk forblir av. Hvis avspilling blokkeres eller mislykk
 vises **Spill av lyd**; det prøver bare lyden igjen, uten å registrere flere poeng.
 
 Poengene lagres **på serveren i Netlify Blobs**, ikke i nettleseren.
-Alle enheter bruker samme tavle. Den hentes når PIN-koden godkjennes; trykk
+Alle enheter bruker samme tavle. Den hentes når økten eller PIN-koden godkjennes; trykk
 **Oppdater poeng** for å hente endringer fra andre spillere mens rommet er åpent.
 Samtidige registreringer overskriver ikke hverandre, og ny innsending etter en
 nettverksfeil teller ikke samme registrering dobbelt. Angring kontrollerer at
 registreringen fremdeles er den siste. Lagringsfeil vises uttrykkelig; det er
 ingen automatisk tilbakegang til lokale poeng eller nullstilling av skadede data.
 
-PIN-koden kontrolleres på serveren og holdes bare i minnet mens rommet er åpent.
+PIN-koden kontrolleres på serveren og lagres ikke i nettleseren av appen.
+En tilfeldig øktnøkkel lagres i en `HttpOnly`-informasjonskapsel med `Secure`
+på Netlify. Serveren lagrer kun en kontrollverdi og utløpstid sammen med tavlen,
+ikke selve nøkkelen. En endret PIN gjør tidligere økter ugyldige.
+Nettleseren må tillate informasjonskapsler for å bruke økten.
 En firesifret, delt kode er **ikke sterk autentisering**. Ikke bruk rommet til
 sensitive opplysninger. Funksjonen har en grense på 30 forespørsler per minutt
 per IP/domene; vent et minutt hvis denne grensen nås.
