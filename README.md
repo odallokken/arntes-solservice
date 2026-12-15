@@ -239,8 +239,14 @@ blå kort og gullfargede detaljer:
 Trykk fem ganger etter hverandre på **samme nonna** i Solhjørnet, og skriv
 PIN-koden **0478**. Bytter du nonna eller trykker et annet sted, starter tellingen
 på nytt. Tastaturaktivering med Enter eller mellomrom fungerer også. Tilbake
-eller Esc lukker rommet og går til Solhjørnet; neste besøk krever PIN på nytt.
+eller Esc lukker rommet og går tilbake; neste besøk krever PIN på nytt.
 Musikk og tale stoppes når rommet åpnes.
+
+**Direktelenke:** Legg til `/#backgammon` etter Netlify-domenet for å åpne
+PIN-skjermen direkte, uten å gå via Solhjørnet. Lenken kan deles eller lagres
+som bokmerke; PIN-koden skal ikke være med i adressen. Den samme serverkontrollen
+gjelder, og ingen poeng hentes før du sender inn PIN-koden. Tilbake eller Esc
+fjerner `#backgammon` fra adressen og viser siden bak rommet.
 
 Poengtavlen starter med disse innbyrdes poengene (første spiller har vunnet
 poengene mot den andre): Arnt–Ola **18**, Arnt–Ørjan **5**, Ørjan–Arnt **6**,

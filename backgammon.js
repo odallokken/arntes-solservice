@@ -407,6 +407,9 @@
     resetTaps();
     el('bgPin').value = '';
     el('bgScores').hidden = true;
+    if (window.location.hash === '#backgammon') {
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    }
     if (returnFocus && !el('solMode').classList.contains('hidden')) returnFocus.focus({ preventScroll: true });
   });
   el('bgPinForm').addEventListener('submit', async event => {
@@ -581,4 +584,13 @@
     } finally { if (current === generation) setBusy(false); }
   });
   updateOpponent();
+  function syncDirectLink() {
+    if (window.location.hash === '#backgammon') {
+      if (!dialog.open) open(null);
+    } else if (dialog.open && !returnFocus) {
+      dialog.close();
+    }
+  }
+  window.addEventListener('hashchange', syncDirectLink);
+  syncDirectLink();
 })();

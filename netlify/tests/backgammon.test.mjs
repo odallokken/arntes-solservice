@@ -35,16 +35,18 @@ class Element {
   querySelectorAll() { return []; }
   querySelector() { return new Element(); }
   focus() { this.focused = true; }
+  showModal() { this.open = true; }
+  close() { this.open = false; return this.fire('close'); }
 }
 
-async function setup(t, storage = new Map()) {
+async function setup(t, storage = new Map(), { hash = '', unlock = true } = {}) {
   const elements = new Map();
   const el = id => {
     if (!elements.has(id)) elements.set(id, new Element());
     return elements.get(id);
   };
   const state = {
-    events: [], contexts: [], started: [], clips: [], warnings: [],
+    events: [], contexts: [], started: [], clips: [], warnings: [], requests: [],
     random: 0, failSave: false, failAudio: false, failResume: false,
     loseResponse: false, holdSave: null, holdAudio: null, saved: null, revision: 0,
     failStorageRead: false, failStorageWrite: false,
@@ -91,6 +93,7 @@ async function setup(t, storage = new Map()) {
       if (state.holdSave) await state.holdSave;
       if (state.failSave) throw new Error('Storage unavailable');
     }
+    state.requests.push(options);
     const response = await handleScores(new Request('https://scores.example' + url, options), store, '0478');
     if (options.method === 'POST' && state.loseResponse) {
       state.loseResponse = false;
@@ -98,10 +101,24 @@ async function setup(t, storage = new Map()) {
     }
     return response;
   };
+  const window = {
+    AudioContext, location: new URL('https://scores.example/solmelding/?theme=dark' + hash),
+    listeners: {},
+    addEventListener(name, listener) { this.listeners[name] = listener; },
+    async fire(name) { await this.listeners[name]?.(); },
+    history: {
+      state: { existing: true },
+      replaceState(state, title, url) {
+        this.state = state;
+        window.location = new URL(url, window.location);
+      },
+    },
+  };
   const math = Object.create(Math);
   math.random = () => state.random;
+  el('bgMode').open = false;
   runInNewContext(client, {
-    document, window: { AudioContext }, Element, Option: function(text, value) { this.value = value; },
+    document, window, Element, Option: function(text, value) { this.value = value; },
     Intl, Date, Math: math, AbortController, setTimeout, clearTimeout, fetch,
     crypto: { randomUUID }, localStorage: {
       getItem(key) {
@@ -117,17 +134,67 @@ async function setup(t, storage = new Map()) {
     solStopMusic() {}, solStopNonnaSpeech() {}, solClaimAudioPlayback() {}, solReleaseAudioPlayback() {},
   });
   t.after(async () => { await el('bgMode').fire('close'); });
-  el('bgPin').value = '0478';
-  await el('bgPinForm').fire('submit');
-  assert.equal(el('bgPinForm').hidden, true);
+  if (unlock) {
+    el('bgMode').showModal();
+    el('bgPin').value = '0478';
+    await el('bgPinForm').fire('submit');
+    assert.equal(el('bgPinForm').hidden, true);
+  }
   const submit = async (winner, points = 1, loser = winner === 'Ola' ? 'Arnt' : 'Ola') => {
     el('bgWinner').value = winner;
     el('bgLoser').value = loser;
     el('bgPointsInput').value = String(points);
     await el('bgResultForm').fire('submit');
   };
-  return { state, document, el, submit, storage };
+  return { state, document, window, el, submit, storage };
 }
+
+test('direct link opens the PIN screen without fetching scores or bypassing authentication', async t => {
+  const { state, el, window } = await setup(t, new Map(), { hash: '#backgammon', unlock: false });
+  assert.equal(el('bgMode').open, true);
+  assert.equal(el('bgPinForm').hidden, false);
+  assert.equal(el('bgScores').hidden, true);
+  assert(el('bgPin').focused);
+  assert.equal(state.requests.length, 0);
+  el('bgPin').value = 'wrong';
+  await el('bgPinForm').fire('submit');
+  assert.equal(el('bgPin').attributes['aria-invalid'], 'true');
+  assert.equal(el('bgScores').hidden, true);
+  el('bgPin').value = '0478';
+  await el('bgPinForm').fire('submit');
+  assert.equal(el('bgScores').hidden, false);
+  el('bgPointsInput').value = '8';
+  await window.fire('hashchange');
+  assert.equal(el('bgScores').hidden, false, 'An already-open room is not locked again');
+  assert.equal(el('bgPointsInput').value, '8');
+  await el('bgClose').fire('click');
+  assert.equal(el('bgMode').open, false);
+  assert.equal(el('bgScores').hidden, true);
+  assert.equal(window.location.href, 'https://scores.example/solmelding/?theme=dark');
+  assert.deepEqual(window.history.state, { existing: true });
+});
+
+test('fragment navigation opens and closes the room while preserving unrelated anchors', async t => {
+  const { state, el, window } = await setup(t, new Map(), { hash: '#hzResults', unlock: false });
+  assert.equal(el('bgMode').open, false);
+  window.location.hash = '#backgammon';
+  await window.fire('hashchange');
+  assert.equal(el('bgMode').open, true);
+  el('bgPin').value = '0478';
+  await el('bgPinForm').fire('submit');
+  window.location.hash = '#hzResults';
+  await window.fire('hashchange');
+  assert.equal(el('bgMode').open, false);
+  assert.equal(el('bgScores').hidden, true);
+  assert.equal(el('bgPin').value, '');
+  assert.equal(window.location.hash, '#hzResults');
+  const requests = state.requests.length;
+  window.location.hash = '#backgammon';
+  await window.fire('hashchange');
+  assert.equal(el('bgMode').open, true);
+  assert.equal(el('bgPinForm').hidden, false, 'Returning to the link requires PIN again');
+  assert.equal(state.requests.length, requests);
+});
 
 test('Arnt and Ørjan share shuffled rounds of all 16 clips without repeats, even with fixed randomness', async t => {
   const { state, submit, el } = await setup(t);
