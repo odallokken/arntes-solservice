@@ -131,8 +131,20 @@ async function setup(t, storage = new Map(), { hash = '', unlock = true } = {}) 
     async fire(name) { await this.listeners[name]?.(); },
     history: {
       state: { existing: true },
+      entries: [],
+      pushState(state, title, url) {
+        this.entries.push({ state: this.state, url: window.location.href });
+        this.replaceState(state, title, url);
+      },
+      async back() {
+        const previous = this.entries.pop();
+        const hash = window.location.hash;
+        this.replaceState(previous.state, '', previous.url);
+        await window.fire('popstate');
+        if (hash !== new URL(previous.url).hash) await window.fire('hashchange');
+      },
       replaceState(state, title, url) {
-        this.state = state;
+        this.state = structuredClone(state);
         window.location = new URL(url, window.location);
       },
     },
@@ -334,6 +346,53 @@ test('Back returns to Overview without logging out, discarding drafts or allowin
   assert.equal(el('bgBack').hidden, true);
   assert.equal(window.location.hash, '');
   assert(el('solHero').focused);
+});
+
+test('phone history Back returns to Overview repeatedly without another PIN or accumulating entries', async t => {
+  for (const hash of ['#backgammon', '']) {
+    const { el, window, state } = await setup(t, new Map(), { hash });
+    const requests = state.requests.length;
+    el('bgPointsInput').value = '3';
+    for (const view of ['Result', 'Stats', 'History', 'Overview']) {
+      await el('bgTab' + view).fire('click');
+      await window.history.back();
+      assert.equal(el('bgOverviewPanel').hidden, false);
+      assert.equal(el('bgMode').open, true);
+      assert.equal(el('bgScores').hidden, false);
+      assert.equal(el('bgPointsInput').value, '3');
+      assert.equal(window.location.hash, '#backgammon');
+      assert.equal(window.history.entries.length, 1);
+      assert.equal(state.requests.length, requests);
+    }
+    await el('bgClose').fire('click');
+    await window.history.back();
+    assert.equal(window.location.hash, '');
+    assert.equal(el('bgMode').open, false);
+    assert.equal(state.solExits, 1);
+  }
+});
+
+test('modal Back protects unlocked scores even when the browser forces the dialog closed', async t => {
+  const { el, state } = await setup(t, new Map(), { hash: '#backgammon', unlock: false });
+  let prevented = false;
+  const cancel = cancelable => el('bgMode').fire('cancel', { cancelable, preventDefault() { prevented = true; } });
+  await cancel(true);
+  assert.equal(prevented, false, 'The PIN dialog can still be dismissed');
+  el('bgPin').value = '0478';
+  await el('bgPinForm').fire('submit');
+  await el('bgTabStats').fire('click');
+  await cancel(true);
+  assert(prevented);
+  assert.equal(el('bgOverviewPanel').hidden, false);
+  await el('bgTabHistory').fire('click');
+  await cancel(false);
+  await el('bgMode').close();
+  assert.equal(el('bgMode').open, true);
+  assert.equal(el('bgScores').hidden, false);
+  assert.equal(el('bgOverviewPanel').hidden, false);
+  assert.equal(state.requests.length, 1);
+  await el('bgClose').fire('click');
+  assert.equal(el('bgMode').open, false);
 });
 
 test('Luck-O-Meter respects reduced motion on entry and when the preference changes mid-animation', async t => {

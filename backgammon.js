@@ -522,20 +522,49 @@
     }
   }, true);
   document.addEventListener('keydown', event => { if (event.key === 'Escape') resetTaps(); });
-  el('bgBack').addEventListener('click', () => {
+  function backToOverview() {
     if (!pin) return;
     if (luckFrame !== null) finishLuck();
     closeLuckPhoto();
     el('bgLuckMeter').open = false;
     showView('Overview');
     el('bgTitle').focus();
+  }
+  el('bgBack').addEventListener('click', backToOverview);
+
+  // Android can send Back to the modal instead of traversing browser history.
+  let restoreAfterCancel = false;
+  dialog.addEventListener('cancel', event => {
+    if (!pin) return;
+    event.preventDefault();
+    restoreAfterCancel = !event.cancelable;
+    backToOverview();
+  });
+  function keepRoomInHistory() {
+    const { history, location } = window;
+    if (history.state?.clubRoom) return;
+    const base = location.pathname + location.search;
+    if (location.hash) history.replaceState(history.state, '', base);
+    history.pushState({ clubRoom: true, previous: history.state }, '', base + '#backgammon');
+  }
+  window.addEventListener('popstate', () => {
+    if (!dialog.open || !pin || (window.location.hash && window.location.hash !== '#backgammon')) return;
+    keepRoomInHistory();
+    backToOverview();
   });
   el('bgClose').addEventListener('click', () => {
+    restoreAfterCancel = false;
     returnFocus = null;
     exitSolMode();
     el('solHero').focus();
   });
   dialog.addEventListener('close', () => {
+    if (restoreAfterCancel && pin) {
+      restoreAfterCancel = false;
+      dialog.showModal();
+      backToOverview();
+      return;
+    }
     generation++;
     stopWinSound();
     if (luckFrame !== null) finishLuck();
@@ -546,8 +575,10 @@
     el('bgPin').value = '';
     el('bgScores').hidden = true;
     el('bgBack').hidden = true;
-    if (window.location.hash === '#backgammon') {
-      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    const { history, location } = window;
+    if (location.hash === '#backgammon' || history.state?.clubRoom) {
+      const state = history.state?.clubRoom ? history.state.previous : history.state;
+      history.replaceState(state, '', location.pathname + location.search + (location.hash === '#backgammon' ? '' : location.hash));
     }
     if (returnFocus && !el('solMode').classList.contains('hidden')) returnFocus.focus({ preventScroll: true });
   });
@@ -560,6 +591,7 @@
     try {
       const next = await api('GET', undefined, enteredPin);
       if (current !== generation) return;
+      keepRoomInHistory();
       pin = enteredPin;
       accept(next);
       pendingUndo = null;

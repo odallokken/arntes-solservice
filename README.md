@@ -239,17 +239,18 @@ blå kort og gullfargede detaljer:
 Trykk fem ganger etter hverandre på **samme nonna** i Solhjørnet, og skriv
 PIN-koden **0478**. Bytter du nonna eller trykker et annet sted, starter tellingen
 på nytt. Tastaturaktivering med Enter eller mellomrom fungerer også.
-**← Tilbake** går til **Oversikt** uten å forlate backgammon eller kreve PIN på nytt.
+Etter innlogging går både **← Tilbake**, telefonens tilbakeknapp og Esc
+til **Oversikt** uten å forlate backgammon eller kreve PIN på nytt.
 Luck-O-Meter lukkes, mens uferdige resultatregistreringer beholdes.
 Den separate **Til Solservice**-knappen lukker både backgammon og eventuelt
-Solhjørnet og viser forsiden. Esc lukker rommet og går tilbake dit det ble åpnet.
+Solhjørnet og viser forsiden. Før innlogging kan Esc fortsatt lukke PIN-skjermen.
 Et nytt besøk krever PIN. Musikk og tale stoppes når rommet åpnes.
 
 **Direktelenke:** Legg til `/#backgammon` etter Netlify-domenet for å åpne
 PIN-skjermen direkte, uten å gå via Solhjørnet. Lenken kan deles eller lagres
 som bokmerke; PIN-koden skal ikke være med i adressen. Den samme serverkontrollen
 gjelder, og ingen poeng hentes før du sender inn PIN-koden. **Til Solservice**
-eller Esc fjerner `#backgammon` fra adressen. **← Tilbake** beholder direktelenken.
+fjerner `#backgammon` fra adressen. **← Tilbake** beholder direktelenken.
 
 Poengtavlen starter med disse innbyrdes poengene (første spiller har vunnet
 poengene mot den andre): Arnt–Ola **18**, Arnt–Ørjan **5**, Ørjan–Arnt **6**,
