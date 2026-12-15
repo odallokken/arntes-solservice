@@ -283,6 +283,7 @@ i et eget bildevindu. Innfasingen starter først når bildet er lastet.
 **Tilbake til måleren** eller Esc lukker bare bildet, ikke rommet.
 Avbrutte målinger åpner ikke bildet. Bildet leveres som en komprimert lokal
 JPEG (`orjan-luck.jpg`) uten beskjæring og lastes først når målingen startes.
+Hvis bildet ikke kan lastes, lukk og åpne Luck-O-Meter for å prøve igjen.
 Grensesnittet presenteres som en flaksanalyse, uten ekstra forklaringstekst eller
 omstartsknapp. Verdiene er likevel faste, ikke vitenskapelig beregnet; funksjonen
 påvirker verken poeng, statistikk eller resultatlyder.

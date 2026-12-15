@@ -159,6 +159,7 @@ async function setup(t, storage = new Map(), { hash = '', unlock = true } = {}) 
   el('bgMode').open = false;
   el('bgLuckMeter').open = false;
   el('bgLuckPhoto').open = false;
+  el('bgLuckPhotoImage').dataset.src = 'orjan-luck.jpg';
   runInNewContext(client, {
     document, window, Element, Option: function(text, value) { this.value = value; },
     Intl, Date, Math: math, AbortController, setTimeout, clearTimeout, fetch,
@@ -263,7 +264,7 @@ test('Luck-O-Meter turns red above 90%, reveals the photo at completion and pres
   assert.equal(el('bgLuckOlaBar').value, 5);
   assert.equal(el('bgLuckOrjan').dataset.overload, 'false');
   assert.equal(el('bgLuckPhoto').open, false, 'The photo waits for the full count-up');
-  assert.equal(el('bgLuckPhotoImage').loading, 'eager', 'The photo starts loading while the bars count');
+  assert.equal(el('bgLuckPhotoImage').src, 'orjan-luck.jpg', 'The photo starts loading while the bars count');
   for (const [percent, heat] of [[90, '0%'], [91, '5%'], [100, '50%']]) {
     state.advanceFrame(5200 * (1 - Math.sqrt(1 - percent / 110)));
     assert.equal(el('bgLuckOrjanBar').value, percent);
@@ -465,6 +466,40 @@ test('photo popup closes with its room and reports image loading failures', asyn
   assert.equal(el('bgLuckPhoto').open, true);
   await el('bgMode').close();
   assert.equal(el('bgLuckPhoto').open, false, 'No orphaned modal remains after closing the room');
+});
+
+test('the reveal recognizes an already loaded photo even without a load event', async t => {
+  const { state, el } = await setup(t);
+  const image = el('bgLuckPhotoImage');
+  assert(!image.src);
+  el('bgLuckMeter').open = true;
+  await el('bgLuckMeter').fire('toggle');
+  image.complete = true;
+  image.naturalWidth = 896;
+  state.advanceFrame(5200);
+  assert.equal(el('bgLuckPhoto').open, true);
+  assert.equal(image.dataset.ready, 'true');
+  assert.equal(el('bgLuckPhotoStatus').textContent, '');
+});
+
+test('reopening after a failed photo download requests the image again', async t => {
+  const { el, motion } = await setup(t);
+  const image = el('bgLuckPhotoImage'), meter = el('bgLuckMeter');
+  const requests = [];
+  Object.defineProperty(image, 'src', { get: () => requests.at(-1), set: url => requests.push(url) });
+  motion.change(true);
+  meter.open = true;
+  await meter.fire('toggle');
+  await image.fire('error');
+  meter.open = false;
+  await meter.fire('toggle');
+  meter.open = true;
+  await meter.fire('toggle');
+  assert.deepEqual(requests, ['orjan-luck.jpg', 'orjan-luck.jpg']);
+  assert.equal(el('bgLuckPhotoStatus').textContent, 'Laster bildet …');
+  await image.fire('load');
+  assert.equal(image.dataset.ready, 'true');
+  assert.equal(el('bgLuckPhotoStatus').textContent, '');
 });
 
 test('a late photo load keeps the reveal pending until the image is ready', async t => {

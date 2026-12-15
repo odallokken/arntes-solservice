@@ -56,13 +56,19 @@
   function closeLuckPhoto() {
     if (el('bgLuckPhoto').open) el('bgLuckPhoto').close();
   }
+  const luckImage = el('bgLuckPhotoImage');
+  function photoLoaded() {
+    luckImage.dataset.ready = 'true';
+    status('', false, 'bgLuckPhotoStatus');
+  }
   function finishLuck(showPhoto = false) {
     if (luckFrame !== null) window.cancelAnimationFrame(luckFrame);
     luckFrame = null;
     renderLuck(1);
     status('Analyse fullført. ' + LUCK_PLAYERS.map(player => `${player.name}: ${player.percent} %`).join(' · '), false, 'bgLuckStatus');
     if (showPhoto && luckIsVisible() && !el('bgLuckPhoto').open) {
-      if (el('bgLuckPhotoImage').dataset.ready !== 'true' && el('bgLuckPhotoStatus').dataset.error !== 'true') {
+      if (luckImage.complete && luckImage.naturalWidth > 0) photoLoaded();
+      else if (luckImage.dataset.ready !== 'true' && el('bgLuckPhotoStatus').dataset.error !== 'true') {
         status('Laster bildet …', false, 'bgLuckPhotoStatus');
       }
       el('bgLuckPhoto').showModal();
@@ -74,7 +80,11 @@
     luckFrame = null;
     if (!luckIsVisible()) return;
     closeLuckPhoto();
-    el('bgLuckPhotoImage').loading = 'eager';
+    // Start the request explicitly; hidden dialogs can defer native lazy loading.
+    if (!luckImage.src || el('bgLuckPhotoStatus').dataset.error === 'true') {
+      status('', false, 'bgLuckPhotoStatus');
+      luckImage.src = luckImage.dataset.src;
+    }
     el('bgLuckMeter').scrollIntoView({ block: 'start', behavior: 'instant' });
     renderLuck(0);
     status('Analyserer flaksnivå …', false, 'bgLuckStatus');
@@ -102,14 +112,11 @@
     }
   });
   el('bgLuckPhotoClose').addEventListener('click', closeLuckPhoto);
-  el('bgLuckPhotoImage').addEventListener('error', () => {
-    el('bgLuckPhotoImage').dataset.ready = 'false';
-    status('Bildet kunne ikke lastes. Prøv å laste siden på nytt.', true, 'bgLuckPhotoStatus');
+  luckImage.addEventListener('error', () => {
+    luckImage.dataset.ready = 'false';
+    status('Bildet kunne ikke lastes. Lukk og åpne Luck-O-Meter for å prøve igjen.', true, 'bgLuckPhotoStatus');
   });
-  el('bgLuckPhotoImage').addEventListener('load', () => {
-    el('bgLuckPhotoImage').dataset.ready = 'true';
-    status('', false, 'bgLuckPhotoStatus');
-  });
+  luckImage.addEventListener('load', photoLoaded);
   luckMotion.addEventListener('change', () => {
     if (luckMotion.matches && luckFrame !== null) finishLuck(true);
   });
