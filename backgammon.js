@@ -30,6 +30,7 @@
   });
   let lastNonna = null, taps = 0, returnFocus = null, unlocked = false, results = [], legacy = [];
   let generation = 0, busy = false, pendingResult = null, pendingUndo = null;
+  let selectedPoints = 1;
   let rating = null;
   const ratingLabel = value => value.toLocaleString('nb-NO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   let winSound = null, retrySound = null;
@@ -479,8 +480,6 @@
         const { winnerBefore, loserBefore, delta } = saved.rating;
         message += `\nRating:\n${saved.winner} +${ratingLabel(delta)} · ${ratingLabel(winnerBefore)} → ${ratingLabel(winnerBefore + delta)}`
           + `\n${saved.loser} −${ratingLabel(delta)} · ${ratingLabel(loserBefore)} → ${ratingLabel(loserBefore - delta)}`;
-      } else if (method === 'POST' && saved?.rating === null) {
-        message += '\nRatingen er uendret.';
       }
       status(message, false, statusId);
       if (method === 'POST' && !el('bgResultPanel').hidden) dialog.scrollTop = 0;
@@ -493,12 +492,10 @@
     } finally { if (current === generation) setBusy(false); }
   }
   function updatePreview() {
-    const value = el('bgPointsInput').value;
-    const type = GAME_TYPES[Number(value) - 1];
-    el('bgResultPreview').textContent = `${el('bgWinner').value} får ${value || '…'} poeng mot ${el('bgLoser').value}.`
-      + (type ? ` ${type}. Rating oppdateres automatisk.` : ' Andre poeng teller ikke som et parti i statistikken og endrer ikke ratingen.');
+    const type = GAME_TYPES[selectedPoints - 1];
+    el('bgResultPreview').textContent = `${el('bgWinner').value} får ${selectedPoints} poeng mot ${el('bgLoser').value}. ${type}. Rating oppdateres automatisk.`;
     for (const button of dialog.querySelectorAll('[data-bg-points]')) {
-      button.setAttribute('aria-pressed', String(button.dataset.bgPoints === value));
+      button.setAttribute('aria-pressed', String(Number(button.dataset.bgPoints) === selectedPoints));
     }
   }
   function updateOpponent() {
@@ -706,10 +703,6 @@
     showView('Result');
     el('bgWinner').focus();
   });
-  el('bgPointsInput').addEventListener('invalid', () => {
-    showView('Result');
-    el('bgCustomPoints').open = true;
-  });
   el('bgSoundControl').addEventListener('click', () => {
     if (retrySound) void playWinSound(prepareWinSound(retrySound));
     else stopWinSound();
@@ -730,21 +723,19 @@
   el('bgLoser').value = 'Ola';
   el('bgWinner').addEventListener('change', updateOpponent);
   el('bgLoser').addEventListener('change', updatePreview);
-  el('bgPointsInput').addEventListener('input', updatePreview);
   for (const button of dialog.querySelectorAll('[data-bg-points]')) {
     button.addEventListener('click', () => {
-      el('bgPointsInput').value = button.dataset.bgPoints;
+      selectedPoints = Number(button.dataset.bgPoints);
       updatePreview();
     });
   }
   el('bgResultForm').addEventListener('submit', async event => {
     event.preventDefault();
     if (!unlocked || busy) return;
-    const winner = el('bgWinner').value, loser = el('bgLoser').value, value = el('bgPointsInput').value;
-    const points = Number(value);
+    const winner = el('bgWinner').value, loser = el('bgLoser').value, points = selectedPoints;
     if (!PLAYERS.includes(winner) || !PLAYERS.includes(loser) || winner === loser
-        || !/^\d+$/.test(value) || !Number.isSafeInteger(points) || points < 1) {
-      status('Velg to forskjellige spillere og et positivt heltall som poeng.', true, 'bgResultStatus');
+        || !GAME_TYPES[points - 1]) {
+      status('Velg to forskjellige spillere og en seiertype.', true, 'bgResultStatus');
       return;
     }
     if (!pendingResult || pendingResult.winner !== winner || pendingResult.loser !== loser
@@ -756,7 +747,7 @@
     const sound = prepareWinSound();
     if (await save('POST', entry, `Lagret: ${winner} +${points} poeng mot ${loser}.`, 'bgResultStatus')) {
       pendingResult = null;
-      el('bgPointsInput').value = '1';
+      selectedPoints = 1;
       updatePreview();
       if (sound && winSound === sound && dialog.open && !document.hidden
           && results.some(result => result.id === entry.id)) {

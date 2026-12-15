@@ -148,10 +148,6 @@
 #bgMode .bg-quick strong { font-size: 1.65rem; line-height: 1; }
 #bgMode .bg-quick span { font-size: .72rem; font-weight: 500; }
 #bgMode .bg-quick [aria-pressed="true"] { color: var(--bg-gold); background: #2b2c29; border-color: #b39460; }
-#bgMode .bg-custom-points { margin-top: 6px; }
-#bgMode .bg-custom-points summary { color: var(--bg-muted); font-size: .75rem; }
-#bgMode .bg-custom-points input { max-width: 180px; }
-#bgMode #bgPointsHelp { font-size: .72rem; margin: 8px 0; }
 #bgMode #bgResultPreview { margin: 20px 0; padding: 12px 14px; border-radius: 12px; background: var(--bg-card); color: var(--bg-text); }
 #bgMode .bg-pairs { display: grid; background: var(--bg-card); border-radius: 14px; }
 #bgMode .bg-pair { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 12px; gap: 10px; align-items: center; padding: 13px 14px; border: 0; background: transparent; }

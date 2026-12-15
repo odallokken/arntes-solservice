@@ -51,6 +51,12 @@ async function setup(t, storage = new Map(), { hash = '', unlock = true } = {}) 
     if (!elements.has(id)) elements.set(id, new Element());
     return elements.get(id);
   };
+  const pointButtons = [1, 2, 3].map(points => {
+    const button = el(`points${points}`);
+    button.dataset.bgPoints = String(points);
+    return button;
+  });
+  el('bgMode').querySelectorAll = selector => selector === '[data-bg-points]' ? pointButtons : [];
   const state = {
     events: [], contexts: [], started: [], clips: [], warnings: [], requests: [],
     random: 0, failSave: false, failAudio: false, failResume: false,
@@ -188,10 +194,17 @@ async function setup(t, storage = new Map(), { hash = '', unlock = true } = {}) 
   const submit = async (winner, points = 1, loser = winner === 'Ola' ? 'Arnt' : 'Ola') => {
     el('bgWinner').value = winner;
     el('bgLoser').value = loser;
-    el('bgPointsInput').value = String(points);
+    await el(`points${points}`).fire('click');
     await el('bgResultForm').fire('submit');
   };
   return { state, document, window, el, submit, storage, motion };
+}
+
+async function importAggregate(el, winner, loser) {
+  const result = { id: randomUUID(), winner, loser, points: 8, at: 1 };
+  el('bgImportFile').files = [{ size: 200, text: async () => JSON.stringify({ version: 1, results: [result] }) }];
+  await el('bgImportFile').fire('change');
+  await el('bgImport').fire('click');
 }
 
 test('ordinary score entry automatically rates an upset and shows its reversible transfer in history', async t => {
@@ -208,6 +221,8 @@ test('ordinary score entry automatically rates an upset and shows its reversible
   assert.equal(state.requests.length, requests + 1, 'Only the existing result submission is required');
   const result = state.saved.results.at(-1);
   assert(result.rating.delta > 3200, 'An upset gammon gains more than the equal-rating 32 points');
+  assert.equal(el('points1').attributes['aria-pressed'], 'true');
+  assert.equal(el('points2').attributes['aria-pressed'], 'false');
   assert.equal(el('bgMode').scrollTop, 0);
   const change = (result.rating.delta / 100).toLocaleString('nb-NO', { minimumFractionDigits: 2 });
   const after = Object.fromEntries(ratingValues());
@@ -247,8 +262,7 @@ test('ratings survive authentication and refresh; aggregate scores and late impo
   await el('bgPinForm').fire('submit');
   await el('bgRefresh').fire('click');
   assert.deepEqual(el('bgRatings').children.map(row => row.children[2].textContent), before);
-  await submit('Arnt', 8);
-  assert.match(el('bgResultStatus').textContent, /Ratingen er uendret\./);
+  await importAggregate(el, 'Arnt', 'Ola');
   assert.equal(state.saved.results.at(-1).rating, null);
   assert.deepEqual(el('bgRatings').children.map(row => row.children[2].textContent), before);
   assert.equal(el('bgHistory').children[0].children[1].textContent, 'Kun poeng · uten rating');
@@ -333,7 +347,7 @@ test('Back returns to Overview without logging out, discarding drafts or allowin
   const { el, state, window } = await setup(t, new Map(), { hash: '#backgammon' });
   const requests = state.requests.length;
   assert.equal(el('bgBack').hidden, false);
-  el('bgPointsInput').value = '8';
+  await el('points2').fire('click');
   for (const view of ['Result', 'Stats', 'History']) {
     await el('bgTab' + view).fire('click');
     await el('bgBack').fire('click');
@@ -341,7 +355,7 @@ test('Back returns to Overview without logging out, discarding drafts or allowin
     assert.equal(el('bgPinForm').hidden, true);
     assert.equal(el('bgOverviewPanel').hidden, false);
     assert.equal(el('bgTabOverview').attributes['aria-selected'], 'true');
-    assert.equal(el('bgPointsInput').value, '8');
+    assert.equal(el('points2').attributes['aria-pressed'], 'true');
     assert.equal(window.location.hash, '#backgammon');
     assert(el('bgTitle').focused);
   }
@@ -368,14 +382,14 @@ test('phone history Back returns to Overview repeatedly without another PIN or a
   for (const hash of ['#backgammon', '']) {
     const { el, window, state } = await setup(t, new Map(), { hash });
     const requests = state.requests.length;
-    el('bgPointsInput').value = '3';
+    await el('points3').fire('click');
     for (const view of ['Result', 'Stats', 'History', 'Overview']) {
       await el('bgTab' + view).fire('click');
       await window.history.back();
       assert.equal(el('bgOverviewPanel').hidden, false);
       assert.equal(el('bgMode').open, true);
       assert.equal(el('bgScores').hidden, false);
-      assert.equal(el('bgPointsInput').value, '3');
+      assert.equal(el('points3').attributes['aria-pressed'], 'true');
       assert.equal(window.location.hash, '#backgammon');
       assert.equal(window.history.entries.length, 1);
       assert.equal(state.requests.length, requests);
@@ -540,10 +554,10 @@ test('direct link checks for a session but shows no scores without authenticatio
   el('bgPin').value = '0478';
   await el('bgPinForm').fire('submit');
   assert.equal(el('bgScores').hidden, false);
-  el('bgPointsInput').value = '8';
+  await el('points2').fire('click');
   await window.fire('hashchange');
   assert.equal(el('bgScores').hidden, false, 'An already-open room is not locked again');
-  assert.equal(el('bgPointsInput').value, '8');
+  assert.equal(el('points2').attributes['aria-pressed'], 'true');
   await el('bgClose').fire('click');
   assert.equal(el('bgMode').open, false);
   assert.equal(el('bgScores').hidden, true);
@@ -866,7 +880,7 @@ test('statistics count each starting point as a regular win and exclude later ag
   await submit('Ola', 3, 'Ørjan');
   await submit('Ørjan', 1);
   await submit('Arnt', 3, 'Ørjan');
-  await submit('Ola', 8);
+  await importAggregate(el, 'Ola', 'Arnt');
   assert.deepEqual(rows(), [['27', '35'], ['2', '1'], ['2', '0']]);
   assert.deepEqual(metrics(), ['31', '36', '46 %']);
   assert.equal(el('bgStatsSummary').textContent, '67 partier inkl. startpoeng · 37–37 poeng.');
@@ -925,7 +939,8 @@ test('tab navigation maintains one active panel, keyboard order and unsaved form
   await el('bgNewResult').fire('click');
   active('Result');
   assert(el('bgWinner').focused);
-  el('bgPointsInput').value = '8';
+  await el('points2').fire('click');
+  assert.match(el('bgResultPreview').textContent, /2 poeng mot Ola\. Gammon\./);
   await el('bgTabResult').fire('keydown', { key: 'ArrowRight' });
   active('Stats');
   assert(el('bgTabStats').focused);
@@ -937,10 +952,7 @@ test('tab navigation maintains one active panel, keyboard order and unsaved form
   active('History');
   await el('bgTabHistory').fire('keydown', { key: 'Home' });
   active('Overview');
-  assert.equal(el('bgPointsInput').value, '8', 'Navigation preserves the draft');
-  await el('bgPointsInput').fire('invalid');
-  active('Result');
-  assert.equal(el('bgCustomPoints').open, true, 'An invalid custom value becomes visible for correction');
+  assert.equal(el('points2').attributes['aria-pressed'], 'true', 'Navigation preserves the draft');
 });
 
 test('matchup buttons open exact head-to-head stats and leaderboard handles ties honestly', async t => {

@@ -295,9 +295,8 @@ Trykk **Registrer resultat**, velg **Vinner**, **Motspiller** og seiertype,
 og trykk **Legg til resultat**. Ratingen oppdateres automatisk når et resultat
 med 1, 2 eller 3 poeng lagres; ingen partistart er nødvendig.
 Bekreftelsen viser begge spillernes rating før og etter partiet og hvor mye hver av dem gikk opp eller ned.
-Store valg for 1, 2 og 3 poeng gjør vanlig
-registrering raskere; andre positive heltall kan skrives inn under
-**Andre poeng**. Samleposter over 3 endrer bare poengtavlen, ikke ratingen.
+Velg vanlig seier (1 poeng), gammon (2) eller backgammon (3).
+Tidligere samleposter over 3 poeng beholdes på poengtavlen.
 Et uferdig resultat beholdes når du bytter fane.
 Lagringsbekreftelse og lydkontroll er tilgjengelige uansett aktiv fane.
 Under **Historikk** vises nye resultater med
