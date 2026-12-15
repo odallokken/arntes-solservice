@@ -256,8 +256,10 @@ poengene mot den andre): Arnt–Ola **18**, Arnt–Ørjan **5**, Ørjan–Arnt *
 Ørjan–Ola **16**, Ola–Arnt **22**, Ola–Ørjan **4**. Den viser både totalpoeng
 og begge sider av hvert oppgjør.
 
+PIN-skjermen viser et brett med vanlig startoppstilling.
 Rommet har fire visninger: **Oversikt**, **Registrer**, **Statistikk** og
-**Historikk**. Oversikten prioriterer store poengtall, markerer ledelse
+**Historikk**. Oversikten viser klubbrating og startverdier først, deretter
+**Registrer resultat** og totalpoeng. Den markerer ledelse
 (og delt ledelse), og lar deg trykke på et innbyrdes oppgjør for å åpne den
 tilhørende statistikken. Fanene kan betjenes med piltaster, Home og End.
 Det mørkeblå/gylne grensesnittet bruker kompakte oppgjør og tydelig tallhierarki

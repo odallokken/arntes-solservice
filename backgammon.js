@@ -368,7 +368,7 @@
       row.dataset.leader = String(place === 1);
       row.append(node('span', String(place), 'bg-rating-rank'), node('span', name, 'bg-rating-name'),
         node('strong', ratingLabel(rating.current[name]), 'bg-rating-value'),
-        node('small', `Grunnlag fra tidligere poeng: ${ratingLabel(rating.base[name])}`, 'bg-rating-base'));
+        node('small', `Start: ${rating.base[name].toLocaleString('nb-NO')}`, 'bg-rating-base'));
       return row;
     }));
   }

@@ -996,54 +996,67 @@
   </div>
   <div class="bg-content">
     <div class="bg-board" aria-hidden="true">
-      <svg viewBox="0 0 480 150" focusable="false">
+      <svg viewBox="0 0 312 204" focusable="false">
         <defs>
-          <pattern id="bgPoints" width="72" height="150" patternUnits="userSpaceOnUse">
-            <path d="M0 0H36L18 63ZM36 150H72L54 87Z" fill="#bd744e"/>
-            <path d="M36 0H72L54 63ZM0 150H36L18 87Z" fill="#203d40"/>
-          </pattern>
+          <linearGradient id="bgRail" x2="1" y2="1">
+            <stop stop-color="#f5d79f"/><stop offset=".5" stop-color="#916c40"/><stop offset="1" stop-color="#e4bd7f"/>
+          </linearGradient>
+          <g id="bgPointPair">
+            <path d="M0 0h22L11 75Z" fill="#dcb579"/>
+            <path d="M22 0h22L33 75Z" fill="#558384"/>
+          </g>
+          <g id="bgQuadrant">
+            <use href="#bgPointPair"/><use href="#bgPointPair" x="44"/><use href="#bgPointPair" x="88"/>
+          </g>
+          <g id="bgChecker">
+            <circle r="8.6" stroke="#0b151b" stroke-width="1.2"/>
+            <circle r="6.1" fill="none" stroke="currentColor" stroke-opacity=".45"/>
+          </g>
+          <g id="bgTwo"><use href="#bgChecker"/><use href="#bgChecker" y="18"/></g>
+          <g id="bgThree"><use href="#bgTwo"/><use href="#bgChecker" y="36"/></g>
+          <g id="bgFive"><use href="#bgThree"/><use href="#bgTwo" y="54"/></g>
+          <g id="bgOpening">
+            <use href="#bgFive" x="23" y="22"/><use href="#bgTwo" x="289" y="22"/>
+            <use href="#bgThree" x="67" y="22" transform="translate(0 204) scale(1 -1)"/>
+            <use href="#bgFive" x="179" y="22" transform="translate(0 204) scale(1 -1)"/>
+          </g>
         </defs>
-        <rect x="8" y="5" width="464" height="140" rx="8" fill="#dfc498"/>
-        <path d="M18 8H234V142H18ZM246 8H462V142H246Z" fill="url(#bgPoints)"/>
-        <path d="M240 5V145" stroke="#705035" stroke-width="12"/>
-        <g fill="#f9edda" stroke="#a08867" stroke-width="2">
-          <circle cx="36" cy="22" r="11"/><circle cx="36" cy="44" r="11"/>
-          <circle cx="180" cy="128" r="11"/><circle cx="180" cy="106" r="11"/>
-          <circle cx="324" cy="22" r="11"/>
+        <rect x="1" y="1" width="310" height="202" rx="12" fill="#243341" stroke="url(#bgRail)" stroke-width="2"/>
+        <path d="M12 12h132v180H12zM168 12h132v180H168z" fill="#143839" stroke="#0a1c24" stroke-width="3"/>
+        <use href="#bgQuadrant" x="12" y="12"/><use href="#bgQuadrant" x="168" y="12"/>
+        <g transform="rotate(180 156 102)">
+          <use href="#bgQuadrant" x="12" y="12"/><use href="#bgQuadrant" x="168" y="12"/>
         </g>
-        <g fill="#243647" stroke="#132230" stroke-width="2">
-          <circle cx="432" cy="128" r="11"/><circle cx="432" cy="106" r="11"/>
-          <circle cx="108" cy="22" r="11"/><circle cx="108" cy="44" r="11"/>
-          <circle cx="288" cy="128" r="11"/>
-        </g>
-        <g transform="translate(330 61) rotate(-12)">
-          <rect width="28" height="28" rx="5" fill="#fff4df"/>
-          <g fill="#243647"><circle cx="8" cy="8" r="2.5"/><circle cx="20" cy="20" r="2.5"/></g>
-        </g>
-        <g transform="translate(369 67) rotate(10)">
-          <rect width="28" height="28" rx="5" fill="#fff4df"/>
-          <g fill="#243647"><circle cx="8" cy="8" r="2.5"/><circle cx="20" cy="8" r="2.5"/><circle cx="14" cy="14" r="2.5"/><circle cx="8" cy="20" r="2.5"/><circle cx="20" cy="20" r="2.5"/></g>
+        <path d="M156 2v200" stroke="#101923" stroke-width="2"/>
+        <path d="M151 38h10m-10 128h10" stroke="url(#bgRail)" stroke-width="9"/>
+        <use href="#bgOpening" fill="#142437" color="#b6d2ee"/>
+        <use href="#bgOpening" transform="translate(0 204) scale(1 -1)" fill="#fff1d3" color="#b38346"/>
+        <g fill="#fff4df" stroke="#0a1c24" stroke-width="1.5" transform="translate(234 102) rotate(-12)">
+          <rect x="-23" y="-11" width="20" height="20" rx="4"/>
+          <rect x="3" y="-8" width="20" height="20" rx="4" transform="rotate(24 13 2)"/>
+          <path d="M-18 -6h.1M-13 -1h.1M-8 4h.1M10 -4h.1M19 0h.1M7 4h.1M16 8h.1" stroke-width="3.5" stroke-linecap="round"/>
         </g>
       </svg>
     </div>
-    <p class="bg-eyebrow">Klubbrommet</p>
-    <h2 id="bgTitle" tabindex="-1">Backgammon<span class="bg-title-dot" aria-hidden="true">.</span></h2>
-    <p class="bg-muted bg-intro">Gode kast. Litt rivalisering. Full kontroll på poengene.</p>
+    <div class="bg-heading">
+      <div>
+        <p class="bg-eyebrow">Klubbrommet</p>
+        <h2 id="bgTitle" tabindex="-1">Backgammon<span class="bg-title-dot" aria-hidden="true">.</span></h2>
+      </div>
+      <button id="bgRefresh" type="button" aria-label="Hent siste poeng fra serveren" title="Oppdater">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>
+      </button>
+    </div>
 
     <form id="bgPinForm" class="bg-panel">
-      <h3>Velkommen til klubbrommet</h3>
-      <label for="bgPin">Firesifret PIN-kode</label>
+      <label for="bgPin">Skriv inn firesifret PIN-kode</label>
       <input id="bgPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4"
-        autocomplete="off" required aria-describedby="bgPinError">
+        autocomplete="off" placeholder="· · · ·" required aria-describedby="bgPinError">
       <p id="bgPinError" class="bg-error" role="alert"></p>
       <button class="bg-primary" type="submit">Åpne poengtavlen</button>
     </form>
 
     <section id="bgScores" hidden aria-label="Poengtavle">
-      <div class="bg-score-tools">
-        <p class="bg-local">Tre spillere. Én poengtavle.</p>
-        <button id="bgRefresh" type="button" aria-label="Hent siste poeng fra serveren"><span aria-hidden="true">↻</span> Oppdater</button>
-      </div>
       <p id="bgStatus" role="status" aria-live="polite"></p>
       <button id="bgRetry" type="button" hidden>Prøv å lese poengene igjen</button>
       <div class="bg-feedback">
@@ -1062,23 +1075,22 @@
           <section class="bg-rating" aria-labelledby="bgRatingTitle">
             <div class="bg-section-heading">
               <h3 id="bgRatingTitle">Klubbrating</h3>
-              <span class="bg-muted">Elo · per parti</span>
+              <span class="bg-muted">Elo per parti</span>
             </div>
             <ol id="bgRatings" class="bg-rating-list"></ol>
             <details class="bg-stat-notes">
               <summary>Slik beregnes ratingen</summary>
-              <p class="bg-muted">Lokal Elo-variant, ikke offisiell forbundsrating. Utgangspunktet er 1500, pluss 4 per tidligere vunnet poeng og minus 4 per tapt poeng. Alle eksisterende poeng tas med ved innføring.</p>
-              <p class="bg-muted">Registrer resultatet som vanlig. Ratingen oppdateres automatisk fra begge spillernes rating rett før lagring. Seier mot en sterkere spiller gir mer rating enn mot en jevngod spiller; mot en svakere spiller får du mindre.</p>
-              <p class="bg-muted">Gammon gir dobbelt og backgammon tre ganger utslaget av en vanlig seier mellom de samme spillerne. Ved lik rating overføres 16, 32 eller 48 ratingpoeng. Vinneren får nøyaktig det taperen mister. Angring reverserer også ratingen. Senere import og samleposter over 3 poeng gir bare poeng.</p>
+              <p class="bg-muted"><strong>Startverdi.</strong> Alle startet på 1500, med 4 i tillegg per vunnet poeng og 4 i fratrekk per tapt poeng fra den gamle tavlen.</p>
+              <p class="bg-muted"><strong>Motstand.</strong> Ratingen oppdateres automatisk når dere lagrer resultatet. Seier mot en sterkere spiller gir mer enn mot en jevngod spiller. Vinneren får det taperen mister.</p>
+              <p class="bg-muted"><strong>Seiertype.</strong> Ved lik rating gir vanlig seier 16, gammon 32 og backgammon 48. Angrer du, går ratingen tilbake. Nye importer og samleposter over 3 poeng påvirker ikke ratingen.</p>
+              <p class="bg-muted">Dette er klubbens egen Elo-variant, ikke offisiell forbundsrating.</p>
             </details>
           </section>
           <button id="bgNewResult" class="bg-primary bg-new-result" type="button"><span aria-hidden="true">＋</span> Registrer resultat</button>
           <div class="bg-section-heading">
-            <h3 id="bgTotalsTitle">Poengtavlen</h3>
-            <span class="bg-muted">Totalpoeng</span>
+            <h3 id="bgTotalsTitle">Totalpoeng</h3>
           </div>
           <div id="bgTotals" class="bg-totals" role="group" aria-labelledby="bgTotalsTitle"></div>
-          <p class="bg-footnote">Samlede poeng beholdes uavhengig av rating.</p>
           <div class="bg-section-heading">
             <h3 id="bgPairsTitle">Innbyrdes</h3>
             <span class="bg-muted">Velg et oppgjør</span>
@@ -1118,7 +1130,6 @@
         </section>
         <section id="bgResultPanel" role="tabpanel" aria-labelledby="bgTabResult" hidden>
           <form id="bgResultForm" class="bg-panel bg-entry">
-            <p class="bg-eyebrow">Neste kapittel i rivaliseringen</p>
             <h3>Nytt resultat</h3>
             <fieldset id="bgResultFields">
               <legend class="bg-sr-only">Registrer poeng til vinneren</legend>
@@ -1144,7 +1155,6 @@
           </form>
         </section>
         <section id="bgStatsPanel" role="tabpanel" aria-labelledby="bgTabStats" hidden>
-          <p class="bg-eyebrow">Bak poengene</p>
           <h3 id="bgStatsTitle">Spillerstatistikk</h3>
           <div class="bg-players">
             <div><label for="bgStatsPlayer">Spiller</label><select id="bgStatsPlayer"></select></div>
@@ -1165,9 +1175,7 @@
         </section>
         <section id="bgHistoryView" role="tabpanel" aria-labelledby="bgTabHistory" hidden>
           <section id="bgHistoryPanel">
-            <p class="bg-eyebrow">Parti for parti</p>
             <h3>Historikk <span id="bgHistoryCount"></span></h3>
-            <p class="bg-muted">Registrerte resultater, med det nyeste først.</p>
             <p id="bgHistoryEmpty" class="bg-empty" hidden>Ingen partier registrert ennå. Det første resultatet starter historien.</p>
             <ol id="bgHistory"></ol>
             <button type="button" id="bgUndo" disabled>Angre siste registrering</button>
