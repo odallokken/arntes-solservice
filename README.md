@@ -321,7 +321,9 @@ aldri fra klienten eller en foreldet nettleservisning. Dette er rating ved
 registrering, ikke ved det faktiske første kastet. Registrer partiene i
 spillerekkefølge.
 Ved lik rating overføres 16, 32 eller 48 for vanlig seier, gammon eller
-backgammon. En overraskende seier gir mer enn en forventet seier.
+backgammon. Ved 1600 mot 1400 får favoritten 7,69 ratingpoeng for en vanlig
+seier, mens spilleren med lavest rating får 24,31 for samme type seier.
+Taperen mister tilsvarende antall ratingpoeng.
 Overføringen avrundes én gang til hundredeler og lagres som heltall i
 hundredeler for å unngå avrundingsdrift mellom spillerne.
 
