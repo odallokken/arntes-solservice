@@ -264,10 +264,14 @@ inspirert av [FotMob](https://www.fotmob.com/) og
 **Luck-O-Meter** under Oversikt er en leken ekstraseksjon: åpne den for å se
 tre spillaktige målere telle opp til de faste flaksnivåene **Ørjan 110 %**,
 **Arnt 35 %** og **Ola 6 %**. Over 90 % går fargen gradvis fra gull til rødt,
-og ved 110 % er måleren helt rød. Lukk og åpne seksjonen for en ny opptelling;
-sluttverdiene er alltid de samme.
-Når målingen er ferdig, dukker det opplastede bildet av Ørjan opp i et eget
-bildevindu. **Tilbake til måleren** eller Esc lukker bare bildet, ikke rommet.
+og måleren vibrerer svakt mens analysen pågår. Ved 110 % er måleren helt rød.
+Vibrasjonen stopper når analysen er ferdig eller avbrytes.
+Lukk og åpne seksjonen for en ny opptelling;
+sluttverdiene er alltid de samme. Analysen tar omtrent 5,2 sekunder og bremser
+mot slutten, med en egen kontrollfase for høye utslag.
+Når målingen er ferdig, tones det opplastede bildet av Ørjan inn over 0,7 sekunder
+i et eget bildevindu. Innfasingen starter først når bildet er lastet.
+**Tilbake til måleren** eller Esc lukker bare bildet, ikke rommet.
 Avbrutte målinger åpner ikke bildet. Bildet leveres som en komprimert lokal
 JPEG (`orjan-luck.jpg`) uten beskjæring og lastes først når målingen startes.
 Grensesnittet presenteres som en flaksanalyse, uten ekstra forklaringstekst eller

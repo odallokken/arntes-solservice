@@ -159,6 +159,12 @@
 #bgMode .bg-luck-score label { margin: 0; color: var(--bg-text); font-size: .9rem; }
 #bgMode .bg-luck-score strong { font: 750 1.75rem ui-monospace, monospace; letter-spacing: -.07em; font-variant-numeric: tabular-nums; }
 #bgMode .bg-luck progress { display: block; width: 100%; height: 12px; overflow: hidden; appearance: none; border: 0; border-radius: 3px; background: #29394b; accent-color: var(--bg-gold); }
+#bgMode .bg-luck progress[data-vibrating="true"] { animation: bg-luck-vibrate .12s linear infinite; }
+@keyframes bg-luck-vibrate {
+  0%, 50%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-1px); }
+  75% { transform: translateX(1px); }
+}
 #bgMode .bg-luck progress::-webkit-progress-bar { background: #29394b; }
 #bgMode .bg-luck progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, transparent 0 9px, #10192350 9px 11px), linear-gradient(90deg, color-mix(in srgb, #c73f39 var(--bg-luck-heat, 0%), #ad874d), color-mix(in srgb, #ff6b60 var(--bg-luck-heat, 0%), #f0c780)); }
 #bgMode .bg-luck progress::-moz-progress-bar { background: repeating-linear-gradient(90deg, transparent 0 9px, #10192350 9px 11px), linear-gradient(90deg, color-mix(in srgb, #c73f39 var(--bg-luck-heat, 0%), #ad874d), color-mix(in srgb, #ff6b60 var(--bg-luck-heat, 0%), #f0c780)); }
@@ -170,11 +176,17 @@
 #bgMode #bgLuckPhoto::backdrop { background: #070e18cc; backdrop-filter: blur(4px); }
 #bgMode #bgLuckPhoto[open] { animation: bg-luck-photo-pop .24s ease-out; }
 #bgMode #bgLuckPhotoTitle { margin-bottom: 16px; color: var(--bg-gold); font-size: 1.4rem; }
-#bgMode #bgLuckPhotoImage { display: block; width: 100%; height: auto; max-height: 56dvh; object-fit: contain; border-radius: 12px; }
+#bgMode #bgLuckPhotoImage { display: block; width: 100%; height: auto; max-height: 56dvh; object-fit: contain; border-radius: 12px; opacity: 0; }
+#bgMode #bgLuckPhotoImage[data-ready="true"] { opacity: 1; }
+#bgMode #bgLuckPhoto[open] #bgLuckPhotoImage[data-ready="true"] { animation: bg-luck-photo-reveal .7s ease-in-out both; }
 #bgMode #bgLuckPhotoClose { margin-top: 16px; }
 @keyframes bg-luck-photo-pop {
   from { opacity: 0; transform: translateY(12px) scale(.92); }
   to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes bg-luck-photo-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 #bgMode #bgStatsTitle { font-size: 1.55rem; }
 #bgMode #bgStatsSummary { margin: 16px 0; color: var(--bg-muted); }
@@ -214,5 +226,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   #bgMode button, #bgMode .bg-luck-arrow { transition: none; }
-  #bgMode #bgLuckPhoto[open] { animation: none; }
+  #bgMode .bg-luck progress[data-vibrating="true"], #bgMode #bgLuckPhoto[open], #bgMode #bgLuckPhoto[open] #bgLuckPhotoImage[data-ready="true"] { animation: none; }
 }

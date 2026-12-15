@@ -40,6 +40,7 @@
       const id = 'bgLuck' + player.id, value = Math.round(player.percent * fraction);
       el(id + 'Bar').value = value;
       el(id + 'Bar').style.setProperty('--bg-luck-heat', `${Math.max(0, (value - 90) / 20) * 100}%`);
+      el(id + 'Bar').dataset.vibrating = String(value > 90 && fraction < 1);
       el(id + 'Bar').setAttribute('aria-valuetext', `${value} % flaks`);
       el(id + 'Value').textContent = `${value} %`;
       el(id + 'Note').textContent = fraction === 1 ? player.verdict : 'Beregner flaksindeks …';
@@ -59,6 +60,9 @@
     renderLuck(1);
     status('Analyse fullført. ' + LUCK_PLAYERS.map(player => `${player.name}: ${player.percent} %`).join(' · '), false, 'bgLuckStatus');
     if (showPhoto && luckIsVisible() && !el('bgLuckPhoto').open) {
+      if (el('bgLuckPhotoImage').dataset.ready !== 'true' && el('bgLuckPhotoStatus').dataset.error !== 'true') {
+        status('Laster bildet …', false, 'bgLuckPhotoStatus');
+      }
       el('bgLuckPhoto').showModal();
       el('bgLuckPhotoClose').focus();
     }
@@ -74,10 +78,16 @@
     status('Analyserer flaksnivå …', false, 'bgLuckStatus');
     if (luckMotion.matches) { finishLuck(true); return; }
     const start = window.performance.now();
+    let checking = false;
     const frame = now => {
-      const fraction = Math.min(Math.max((now - start) / 2100, 0), 1);
+      const progress = Math.min(Math.max((now - start) / 5200, 0), 1);
+      const fraction = 1 - (1 - progress) ** 2;
+      if (progress >= .6 && !checking) {
+        checking = true;
+        status('Kontrollerer høye utslag …', false, 'bgLuckStatus');
+      }
       renderLuck(fraction);
-      if (fraction < 1) luckFrame = window.requestAnimationFrame(frame);
+      if (progress < 1) luckFrame = window.requestAnimationFrame(frame);
       else finishLuck(true);
     };
     luckFrame = window.requestAnimationFrame(frame);
@@ -91,9 +101,13 @@
   });
   el('bgLuckPhotoClose').addEventListener('click', closeLuckPhoto);
   el('bgLuckPhotoImage').addEventListener('error', () => {
+    el('bgLuckPhotoImage').dataset.ready = 'false';
     status('Bildet kunne ikke lastes. Prøv å laste siden på nytt.', true, 'bgLuckPhotoStatus');
   });
-  el('bgLuckPhotoImage').addEventListener('load', () => status('', false, 'bgLuckPhotoStatus'));
+  el('bgLuckPhotoImage').addEventListener('load', () => {
+    el('bgLuckPhotoImage').dataset.ready = 'true';
+    status('', false, 'bgLuckPhotoStatus');
+  });
   luckMotion.addEventListener('change', () => {
     if (luckMotion.matches && luckFrame !== null) finishLuck(true);
   });

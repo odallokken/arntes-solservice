@@ -180,25 +180,30 @@ test('Luck-O-Meter turns red above 90%, reveals the photo at completion and pres
   await el('bgLuckMeter').fire('toggle');
   assert(el('bgLuckMeter').scrolledIntoView, 'The expanded meters are revealed before counting');
   for (const id of ['Orjan', 'Arnt', 'Ola']) assert.equal(el(`bgLuck${id}Bar`).value, 0);
-  state.advanceFrame(1050);
-  assert.equal(el('bgLuckOrjanBar').value, 55);
-  assert.equal(el('bgLuckArntBar').value, 18);
-  assert.equal(el('bgLuckOlaBar').value, 3);
+  state.advanceFrame(2600);
+  assert.equal(el('bgLuckOrjanBar').value, 83);
+  assert.equal(el('bgLuckArntBar').value, 26);
+  assert.equal(el('bgLuckOlaBar').value, 5);
   assert.equal(el('bgLuckOrjan').dataset.overload, 'false');
   assert.equal(el('bgLuckPhoto').open, false, 'The photo waits for the full count-up');
   assert.equal(el('bgLuckPhotoImage').loading, 'eager', 'The photo starts loading while the bars count');
   for (const [percent, heat] of [[90, '0%'], [91, '5%'], [100, '50%']]) {
-    state.advanceFrame(2100 * percent / 110);
+    state.advanceFrame(5200 * (1 - Math.sqrt(1 - percent / 110)));
     assert.equal(el('bgLuckOrjanBar').value, percent);
     assert.equal(el('bgLuckOrjanBar').style.getPropertyValue('--bg-luck-heat'), heat);
+    assert.equal(el('bgLuckOrjanBar').dataset.vibrating, String(percent > 90));
     assert.equal(el('bgLuckPhoto').open, false, 'The photo does not appear at the color threshold');
   }
-  state.advanceFrame(2100);
+  assert.match(el('bgLuckStatus').textContent, /Kontrollerer høye utslag/);
+  state.advanceFrame(5199);
+  assert.equal(el('bgLuckPhoto').open, false, 'The reveal waits the full 5.2 seconds, even after rounding reaches 110');
+  state.advanceFrame(5200);
   const finalValues = () => {
     for (const [id, value] of [['Orjan', 110], ['Arnt', 35], ['Ola', 6]]) {
       assert.equal(el(`bgLuck${id}Bar`).value, value);
       assert.equal(el(`bgLuck${id}Value`).textContent, `${value} %`);
       assert.equal(el(`bgLuck${id}Bar`).attributes['aria-valuetext'], `${value} % flaks`);
+      assert.equal(el(`bgLuck${id}Bar`).dataset.vibrating, 'false', 'Completed bars stop vibrating');
     }
     assert.equal(el('bgLuckOrjan').dataset.overload, 'true');
     assert.equal(el('bgLuckArnt').dataset.overload, 'false');
@@ -222,10 +227,10 @@ test('Luck-O-Meter turns red above 90%, reveals the photo at completion and pres
   assert.equal(el('bgLuckOrjanBar').value, 0);
   assert.equal(el('bgLuckPhoto').open, false, 'Reopening hides the previous reveal');
   assert.equal(el('bgLuckOrjanBar').style.getPropertyValue('--bg-luck-heat'), '0%');
-  state.advanceFrame(2500);
+  state.advanceFrame(5600);
   await reopen();
   assert.equal(state.frames.size, 1, 'Rapid reopening replaces, rather than stacks, animations');
-  state.advanceFrame(4600);
+  state.advanceFrame(10800);
   finalValues();
   assert.deepEqual(state.saved, saved);
   assert.equal(state.requests.length, requests);
@@ -247,6 +252,7 @@ test('Luck-O-Meter respects reduced motion on entry and when the preference chan
   assert.equal(el('bgLuckArntBar').value, 35);
   assert.equal(el('bgLuckOlaBar').value, 6);
   assert.equal(el('bgLuckPhoto').open, true, 'Reduced motion reveals the photo immediately');
+  assert.equal(el('bgLuckOrjanBar').dataset.vibrating, 'false');
   motion.change(false);
   el('bgLuckMeter').open = false;
   await el('bgLuckMeter').fire('toggle');
@@ -265,8 +271,9 @@ test('Luck-O-Meter stops work when collapsed, navigated away, hidden or closed',
     const { state, el, document } = await setup(t);
     el('bgLuckMeter').open = true;
     await el('bgLuckMeter').fire('toggle');
-    state.advanceFrame(500);
+    state.advanceFrame(4000);
     assert.equal(state.frames.size, 1);
+    assert.equal(el('bgLuckOrjanBar').dataset.vibrating, 'true');
     if (exit === 'collapse') {
       el('bgLuckMeter').open = false;
       await el('bgLuckMeter').fire('toggle');
@@ -278,6 +285,7 @@ test('Luck-O-Meter stops work when collapsed, navigated away, hidden or closed',
     assert.equal(state.frames.size, 0, exit);
     assert.equal(el('bgLuckOrjanBar').value, 110, exit);
     assert.equal(el('bgLuckPhoto').open, false, 'Interrupted counts do not reveal the photo: ' + exit);
+    assert.equal(el('bgLuckOrjanBar').dataset.vibrating, 'false', 'Interrupted bars stop vibrating');
     await el('bgLuckMeter').fire('toggle');
     assert.equal(state.frames.size, 0, 'Hidden content cannot start another animation: ' + exit);
   }
@@ -288,14 +296,29 @@ test('photo popup closes with its room and reports image loading failures', asyn
   el('bgLuckMeter').open = true;
   await el('bgLuckMeter').fire('toggle');
   await el('bgLuckPhotoImage').fire('error');
+  assert.equal(el('bgLuckPhotoImage').dataset.ready, 'false');
   assert.equal(el('bgLuckPhotoStatus').dataset.error, 'true');
   assert.match(el('bgLuckPhotoStatus').textContent, /Bildet kunne ikke lastes/);
   await el('bgLuckPhotoImage').fire('load');
+  assert.equal(el('bgLuckPhotoImage').dataset.ready, 'true', 'The photo can fade in only after loading');
   assert.equal(el('bgLuckPhotoStatus').textContent, '');
-  state.advanceFrame(2100);
+  state.advanceFrame(5200);
   assert.equal(el('bgLuckPhoto').open, true);
   await el('bgMode').close();
   assert.equal(el('bgLuckPhoto').open, false, 'No orphaned modal remains after closing the room');
+});
+
+test('a late photo load keeps the reveal pending until the image is ready', async t => {
+  const { state, el } = await setup(t);
+  el('bgLuckMeter').open = true;
+  await el('bgLuckMeter').fire('toggle');
+  state.advanceFrame(5200);
+  assert.equal(el('bgLuckPhoto').open, true);
+  assert.equal(el('bgLuckPhotoStatus').textContent, 'Laster bildet …');
+  assert.notEqual(el('bgLuckPhotoImage').dataset.ready, 'true');
+  await el('bgLuckPhotoImage').fire('load');
+  assert.equal(el('bgLuckPhotoImage').dataset.ready, 'true');
+  assert.equal(el('bgLuckPhotoStatus').textContent, '');
 });
 
 test('direct link opens the PIN screen without fetching scores or bypassing authentication', async t => {
