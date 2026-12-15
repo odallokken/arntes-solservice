@@ -294,6 +294,7 @@ eller nettleserfanen skjules.
 Trykk **Registrer resultat**, velg **Vinner**, **Motspiller** og seiertype,
 og trykk **Legg til resultat**. Ratingen oppdateres automatisk når et resultat
 med 1, 2 eller 3 poeng lagres; ingen partistart er nødvendig.
+Bekreftelsen viser begge spillernes rating før og etter partiet og hvor mye hver av dem gikk opp eller ned.
 Store valg for 1, 2 og 3 poeng gjør vanlig
 registrering raskere; andre positive heltall kan skrives inn under
 **Andre poeng**. Samleposter over 3 endrer bare poengtavlen, ikke ratingen.

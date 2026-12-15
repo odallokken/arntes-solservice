@@ -201,13 +201,21 @@ test('ordinary score entry automatically rates an upset and shows its reversible
   assert.equal(before[0][0], 'Ørjan');
   await el('bgNewResult').fire('click');
   assert(el('bgWinner').focused);
+  el('bgMode').scrollTop = 350;
   const requests = state.requests.length;
   await submit('Ola', 2, 'Ørjan');
   await waitFor(() => state.started.length === 1);
   assert.equal(state.requests.length, requests + 1, 'Only the existing result submission is required');
   const result = state.saved.results.at(-1);
   assert(result.rating.delta > 3200, 'An upset gammon gains more than the equal-rating 32 points');
-  assert.match(el('bgResultStatus').textContent, /Rating: Ola \+/);
+  assert.equal(el('bgMode').scrollTop, 0);
+  const change = (result.rating.delta / 100).toLocaleString('nb-NO', { minimumFractionDigits: 2 });
+  const after = Object.fromEntries(ratingValues());
+  const initial = Object.fromEntries(before);
+  assert.deepEqual(el('bgResultStatus').textContent.split('\n').slice(-2), [
+    `Ola +${change} · ${initial.Ola} → ${after.Ola}`,
+    `Ørjan −${change} · ${initial.Ørjan} → ${after.Ørjan}`,
+  ]);
   assert.match(el('bgHistory').children[0].children[1].textContent, /Ola \+/);
   assert.match(el('bgHistory').children[0].children[2].textContent, /Før registrering: Ola/);
   assert.equal(el('bgUndo').disabled, false);
@@ -240,6 +248,7 @@ test('ratings survive authentication and refresh; aggregate scores and late impo
   await el('bgRefresh').fire('click');
   assert.deepEqual(el('bgRatings').children.map(row => row.children[2].textContent), before);
   await submit('Arnt', 8);
+  assert.match(el('bgResultStatus').textContent, /Ratingen er uendret\./);
   assert.equal(state.saved.results.at(-1).rating, null);
   assert.deepEqual(el('bgRatings').children.map(row => row.children[2].textContent), before);
   assert.equal(el('bgHistory').children[0].children[1].textContent, 'Kun poeng · uten rating');
@@ -641,7 +650,7 @@ test('Ola wins randomly use only his two clips after confirmation, once regardle
   await waitFor(() => state.started.length === 1);
   assert.equal(state.saved.results.length, 7);
   assert(olaClips.includes(state.clips[0]));
-  assert.match(el('bgResultStatus').textContent, /^Lagret: Ola \+3 poeng mot Arnt\. Rating: Ola \+/);
+  assert.match(el('bgResultStatus').textContent, /^Lagret: Ola \+3 poeng mot Arnt\.\nRating:\nOla \+/);
   state.random = 0.99;
   await submit('Ola');
   await waitFor(() => state.started.length === 2);
@@ -695,7 +704,7 @@ test('sound errors preserve a successful save and allow audio-only retry', async
   await submit('Ørjan');
   await waitFor(() => el('bgSoundControl').textContent === 'Spill av lyd');
   assert.equal(state.saved.results.length, 7);
-  assert.match(el('bgResultStatus').textContent, /^Lagret: Ørjan \+1 poeng mot Ola\. Rating: Ørjan \+/);
+  assert.match(el('bgResultStatus').textContent, /^Lagret: Ørjan \+1 poeng mot Ola\.\nRating:\nØrjan \+/);
   assert.equal(el('bgSoundStatus').dataset.error, 'true');
   state.failAudio = false;
   await el('bgSoundControl').fire('click');
@@ -969,7 +978,7 @@ test('switching views during a save preserves confirmation and sound without reo
   await waitFor(() => state.started.length === 1);
   assert.equal(el('bgStatsPanel').hidden, false);
   assert.equal(el('bgResultPanel').hidden, true);
-  assert.match(el('bgResultStatus').textContent, /^Lagret: Ola \+2 poeng mot Arnt\. Rating: Ola \+/);
+  assert.match(el('bgResultStatus').textContent, /^Lagret: Ola \+2 poeng mot Arnt\.\nRating:\nOla \+/);
   assert.equal(el('bgSoundControl').hidden, false);
   assert.equal(el('bgStatsRows').children[1].children[1].textContent, '1');
 });

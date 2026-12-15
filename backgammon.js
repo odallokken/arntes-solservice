@@ -476,9 +476,14 @@
       render();
       const saved = results.find(result => result.id === entry.id);
       if (method === 'POST' && saved?.rating?.kind === 'game') {
-        message += ` Rating: ${saved.winner} +${ratingLabel(saved.rating.delta)}, ${saved.loser} −${ratingLabel(saved.rating.delta)}.`;
+        const { winnerBefore, loserBefore, delta } = saved.rating;
+        message += `\nRating:\n${saved.winner} +${ratingLabel(delta)} · ${ratingLabel(winnerBefore)} → ${ratingLabel(winnerBefore + delta)}`
+          + `\n${saved.loser} −${ratingLabel(delta)} · ${ratingLabel(loserBefore)} → ${ratingLabel(loserBefore - delta)}`;
+      } else if (method === 'POST' && saved?.rating === null) {
+        message += '\nRatingen er uendret.';
       }
       status(message, false, statusId);
+      if (method === 'POST' && !el('bgResultPanel').hidden) dialog.scrollTop = 0;
       return true;
     } catch (error) {
       if (current !== generation) return false;

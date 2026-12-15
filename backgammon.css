@@ -80,6 +80,15 @@
 #bgMode #bgRefresh { display: grid; place-items: center; width: 44px; padding: 0; border-radius: 50%; color: var(--bg-muted); }
 #bgMode #bgRetry { margin-bottom: 16px; }
 #bgMode .bg-feedback:has(:not(:empty):not([hidden])) { margin-bottom: 16px; }
+#bgMode #bgResultStatus:not(:empty)[data-error="false"] {
+  background: var(--bg-card);
+  border-left: 3px solid var(--bg-gold);
+  border-radius: 8px;
+  padding: 10px 12px;
+  white-space: pre-line;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.7;
+}
 #bgMode .bg-tabs {
   position: sticky;
   top: calc(54px + env(safe-area-inset-top));
