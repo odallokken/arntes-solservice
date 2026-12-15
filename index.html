@@ -1071,6 +1071,42 @@
           </div>
           <div id="bgPairs" class="bg-pairs" role="group" aria-labelledby="bgPairsTitle"></div>
           <p class="bg-footnote">Inkluderer startpoeng. Alle resultater lagres på serveren.</p>
+          <details id="bgLuckMeter" class="bg-luck">
+            <summary>
+              <span class="bg-luck-icon" aria-hidden="true">
+                <svg viewBox="0 0 32 32" width="32" height="32" fill="none">
+                  <rect x="3" y="3" width="26" height="26" rx="6" stroke="currentColor" stroke-width="2"/>
+                  <g fill="currentColor"><circle cx="10" cy="10" r="2"/><circle cx="22" cy="10" r="2"/><circle cx="16" cy="16" r="2"/><circle cx="10" cy="22" r="2"/><circle cx="22" cy="22" r="2"/></g>
+                </svg>
+              </span>
+              <span class="bg-luck-title"><strong>Luck-O-Meter</strong><small>Trykk og se hvem som har flaksen med seg</small></span>
+              <span class="bg-luck-arrow" aria-hidden="true">⌄</span>
+            </summary>
+            <div class="bg-luck-body">
+              <div class="bg-luck-heading">
+                <span class="bg-eyebrow">Bonusnivå: flaks</span>
+                <span>0–110 %</span>
+              </div>
+              <div class="bg-luck-player" id="bgLuckOrjan">
+                <div class="bg-luck-score"><label for="bgLuckOrjanBar">Ørjan</label><strong id="bgLuckOrjanValue" aria-hidden="true">0 %</strong></div>
+                <div class="bg-luck-track"><progress id="bgLuckOrjanBar" max="110" value="0" aria-valuetext="0 % flaks"></progress></div>
+                <span class="bg-luck-note" id="bgLuckOrjanNote">Klar til måling</span>
+              </div>
+              <div class="bg-luck-player" id="bgLuckArnt">
+                <div class="bg-luck-score"><label for="bgLuckArntBar">Arnt</label><strong id="bgLuckArntValue" aria-hidden="true">0 %</strong></div>
+                <div class="bg-luck-track"><progress id="bgLuckArntBar" max="110" value="0" aria-valuetext="0 % flaks"></progress></div>
+                <span class="bg-luck-note" id="bgLuckArntNote">Klar til måling</span>
+              </div>
+              <div class="bg-luck-player" id="bgLuckOla">
+                <div class="bg-luck-score"><label for="bgLuckOlaBar">Ola</label><strong id="bgLuckOlaValue" aria-hidden="true">0 %</strong></div>
+                <div class="bg-luck-track"><progress id="bgLuckOlaBar" max="110" value="0" aria-valuetext="0 % flaks"></progress></div>
+                <span class="bg-luck-note" id="bgLuckOlaNote">Klar til måling</span>
+              </div>
+              <p id="bgLuckStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+              <button type="button" id="bgLuckReplay">Mål flaksen på nytt <span aria-hidden="true">↻</span></button>
+              <p class="bg-footnote">Bare for moro – faste flaksnivåer, ikke spillstatistikk. Streken i hver måler viser 100 %.</p>
+            </div>
+          </details>
         </section>
         <section id="bgResultPanel" role="tabpanel" aria-labelledby="bgTabResult" hidden>
           <form id="bgResultForm" class="bg-panel bg-entry">

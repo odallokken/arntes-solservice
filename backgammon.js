@@ -17,6 +17,11 @@
   const SOUND_POOLS = { ola: OLA_WIN_CLIPS, others: WIN_CLIPS };
   const GAME_TYPES = ['Vanlig seier', 'Gammon', 'Backgammon'];
   const VIEWS = { Overview: 'bgOverviewPanel', Result: 'bgResultPanel', Stats: 'bgStatsPanel', History: 'bgHistoryView' };
+  const LUCK_PLAYERS = [
+    { id: 'Orjan', name: 'Ørjan', percent: 110, verdict: 'Over alle grenser' },
+    { id: 'Arnt', name: 'Arnt', percent: 35, verdict: 'Litt medvind' },
+    { id: 'Ola', name: 'Ola', percent: 6, verdict: 'Resten er ren ferdighet' },
+  ];
   const el = id => document.getElementById(id);
   const dialog = el('bgMode');
   const dateLabel = new Intl.DateTimeFormat('nb-NO', {
@@ -27,6 +32,51 @@
   let generation = 0, busy = false, pendingResult = null, pendingUndo = null;
   let winSound = null, retrySound = null;
   let soundOrder = null, soundStorageAvailable = true;
+  let luckFrame = null;
+  const luckMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  function renderLuck(fraction) {
+    for (const player of LUCK_PLAYERS) {
+      const id = 'bgLuck' + player.id, value = Math.round(player.percent * fraction);
+      el(id + 'Bar').value = value;
+      el(id + 'Bar').setAttribute('aria-valuetext', `${value} % flaks`);
+      el(id + 'Value').textContent = `${value} %`;
+      el(id + 'Note').textContent = fraction === 1 ? player.verdict : 'Måler flaksen …';
+      el(id).dataset.overload = String(value > 100);
+    }
+  }
+  function finishLuck() {
+    if (luckFrame !== null) window.cancelAnimationFrame(luckFrame);
+    luckFrame = null;
+    renderLuck(1);
+    status('Måling ferdig! ' + LUCK_PLAYERS.map(player => `${player.name}: ${player.percent} %`).join(' · '), false, 'bgLuckStatus');
+  }
+  function startLuck(reveal = false) {
+    if (luckFrame !== null) window.cancelAnimationFrame(luckFrame);
+    luckFrame = null;
+    if (!dialog.open || el('bgScores').hidden || el('bgOverviewPanel').hidden
+        || !el('bgLuckMeter').open || document.hidden) return;
+    if (reveal) el('bgLuckMeter').scrollIntoView({ block: 'start', behavior: 'instant' });
+    renderLuck(0);
+    status('Flaksmåleren lader opp …', false, 'bgLuckStatus');
+    if (luckMotion.matches) { finishLuck(); return; }
+    const start = window.performance.now();
+    const frame = now => {
+      const fraction = Math.min(Math.max((now - start) / 2100, 0), 1);
+      renderLuck(fraction);
+      if (fraction < 1) luckFrame = window.requestAnimationFrame(frame);
+      else finishLuck();
+    };
+    luckFrame = window.requestAnimationFrame(frame);
+  }
+  el('bgLuckMeter').addEventListener('toggle', () => {
+    if (el('bgLuckMeter').open) startLuck(true);
+    else if (luckFrame !== null) finishLuck();
+  });
+  el('bgLuckReplay').addEventListener('click', () => startLuck());
+  luckMotion.addEventListener('change', () => {
+    if (luckMotion.matches && luckFrame !== null) finishLuck();
+  });
 
   function nextWinClip(winner) {
     try {
@@ -200,6 +250,7 @@
     return element;
   }
   function showView(name, focus = false) {
+    if (name !== 'Overview' && luckFrame !== null) finishLuck();
     for (const [view, panel] of Object.entries(VIEWS)) {
       const selected = view === name, tab = el('bgTab' + view);
       tab.setAttribute('aria-selected', String(selected));
@@ -377,6 +428,7 @@
     el('bgPin').value = '';
     el('bgPin').removeAttribute('aria-invalid');
     el('bgPinError').textContent = '';
+    el('bgLuckMeter').open = false;
     showView('Overview');
     solStopMusic();
     solStopNonnaSpeech();
@@ -402,6 +454,7 @@
   dialog.addEventListener('close', () => {
     generation++;
     stopWinSound();
+    if (luckFrame !== null) finishLuck();
     pin = '';
     setBusy(false);
     resetTaps();
@@ -483,7 +536,10 @@
     else stopWinSound();
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stopWinSound();
+    if (document.hidden) {
+      stopWinSound();
+      if (luckFrame !== null) finishLuck();
+    }
   });
   for (const id of ['bgWinner', 'bgLoser']) el(id).replaceChildren(...PLAYERS.map(name => new Option(name, name)));
   el('bgStatsPlayer').replaceChildren(...PLAYERS.map(name => new Option(name, name)));

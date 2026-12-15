@@ -261,6 +261,14 @@ Det mørkeblå/gylne grensesnittet bruker kompakte oppgjør og tydelig tallhiera
 inspirert av [FotMob](https://www.fotmob.com/) og
 [KeepTheScore](https://keepthescore.com/), uten deres grafikk eller kode.
 
+**Luck-O-Meter** under Oversikt er en leken ekstraseksjon: åpne den for å se
+tre spillaktige målere telle opp til de faste flaksnivåene **Ørjan 110 %**,
+**Arnt 35 %** og **Ola 6 %**. Skalaen går til 110 %, med et eget 100 %-merke.
+**Mål flaksen på nytt** spiller av opptellingen igjen, men endrer aldri tallene.
+Dette er bare for moro og påvirker verken poeng, statistikk eller resultatlyder.
+Ved redusert bevegelse vises sluttverdiene med en gang. Opptellingen avsluttes
+når seksjonen, rommet eller visningen lukkes, eller nettleserfanen skjules.
+
 Trykk **Registrer resultat**, velg **Vinner**, **Motspiller** og seiertype,
 og trykk **Legg til resultat**. Store valg for 1, 2 og 3 poeng gjør vanlig
 registrering raskere; andre positive heltall kan skrives inn under

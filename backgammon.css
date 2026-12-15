@@ -143,6 +143,34 @@
 #bgMode .bg-pair > span:nth-child(3) { text-align: right; }
 #bgMode .bg-pair .bg-pair-arrow { color: var(--bg-muted); font-size: .85rem; }
 #bgMode .bg-pair strong { font-size: 1.25rem; letter-spacing: -.02em; color: var(--bg-text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#bgMode .bg-luck { margin-top: 24px; scroll-margin-top: 140px; border: 1px solid #6f6049; border-radius: 18px; background: linear-gradient(135deg, #292d30, var(--bg-card) 65%); }
+#bgMode .bg-luck summary { display: flex; align-items: center; gap: 14px; padding: 18px; list-style: none; border-radius: 18px; }
+#bgMode .bg-luck summary::-webkit-details-marker { display: none; }
+#bgMode .bg-luck summary:hover { background: #f0c78008; }
+#bgMode .bg-luck-icon { display: grid; place-items: center; flex-shrink: 0; width: 48px; height: 48px; border: 1px solid #806c49; border-radius: 14px; color: var(--bg-gold); background: #f0c7800c; transform: rotate(-8deg); }
+#bgMode .bg-luck-title { flex: 1; min-width: 0; }
+#bgMode .bg-luck-title strong { display: block; color: var(--bg-gold); font-size: 1rem; letter-spacing: -.025em; }
+#bgMode .bg-luck-title small { display: block; margin-top: 5px; font-size: .7rem; font-weight: 400; line-height: 1.5; color: var(--bg-muted); }
+#bgMode .bg-luck-arrow { color: var(--bg-gold); transition: transform .15s; }
+#bgMode .bg-luck[open] .bg-luck-arrow { transform: rotate(180deg); }
+#bgMode .bg-luck-body { border-top: 1px solid #f0c78025; padding: 20px 18px 4px; }
+#bgMode .bg-luck-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+#bgMode .bg-luck-heading > span:last-child { white-space: nowrap; color: var(--bg-muted); font: .7rem ui-monospace, monospace; }
+#bgMode .bg-luck-player { margin: 12px 0; padding: 16px; border: 1px solid var(--bg-line); border-radius: 12px; background: #101923c9; }
+#bgMode .bg-luck-score { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+#bgMode .bg-luck-score label { margin: 0; color: var(--bg-text); font-size: .9rem; }
+#bgMode .bg-luck-score strong { font: 750 1.75rem ui-monospace, monospace; letter-spacing: -.07em; font-variant-numeric: tabular-nums; }
+#bgMode .bg-luck-track { position: relative; }
+#bgMode .bg-luck-track::after { content: ""; position: absolute; left: 90.9091%; top: -3px; bottom: -3px; width: 1px; background: #f0f3f6a0; pointer-events: none; }
+#bgMode .bg-luck progress { display: block; width: 100%; height: 12px; overflow: hidden; appearance: none; border: 0; border-radius: 3px; background: #29394b; accent-color: var(--bg-gold); }
+#bgMode .bg-luck progress::-webkit-progress-bar { background: #29394b; }
+#bgMode .bg-luck progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, transparent 0 9px, #10192350 9px 11px), linear-gradient(90deg, #ad874d, #f0c780); }
+#bgMode .bg-luck progress::-moz-progress-bar { background: repeating-linear-gradient(90deg, transparent 0 9px, #10192350 9px 11px), linear-gradient(90deg, #ad874d, #f0c780); }
+#bgMode .bg-luck-note { display: block; margin-top: 10px; color: var(--bg-muted); font-size: .7rem; }
+#bgMode .bg-luck-player[data-overload="true"] { border-color: var(--bg-gold); box-shadow: inset 0 0 24px #f0c7800c; }
+#bgMode .bg-luck-player[data-overload="true"] :is(strong, .bg-luck-note) { color: var(--bg-gold); }
+#bgMode #bgLuckReplay { width: 100%; display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+#bgMode #bgLuckStatus { min-height: 2.8em; margin: 16px 0 0; color: var(--bg-muted); font-size: .72rem; }
 #bgMode #bgStatsTitle { font-size: 1.55rem; }
 #bgMode #bgStatsSummary { margin: 16px 0; color: var(--bg-muted); }
 #bgMode #bgStatsMetrics { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.4fr); }
@@ -180,5 +208,5 @@
   #bgMode .bg-section-heading { gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #bgMode button { transition: none; }
+  #bgMode button, #bgMode .bg-luck-arrow { transition: none; }
 }

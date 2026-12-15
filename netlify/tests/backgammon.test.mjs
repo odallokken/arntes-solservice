@@ -35,6 +35,7 @@ class Element {
   querySelectorAll() { return []; }
   querySelector() { return new Element(); }
   focus() { this.focused = true; }
+  scrollIntoView() { this.scrolledIntoView = true; }
   showModal() { this.open = true; }
   close() { this.open = false; return this.fire('close'); }
 }
@@ -50,6 +51,18 @@ async function setup(t, storage = new Map(), { hash = '', unlock = true } = {}) 
     random: 0, failSave: false, failAudio: false, failResume: false,
     loseResponse: false, holdSave: null, holdAudio: null, saved: null, revision: 0,
     failStorageRead: false, failStorageWrite: false,
+    animationTime: 0, nextFrame: 0, frames: new Map(),
+  };
+  state.advanceFrame = now => {
+    state.animationTime = now;
+    const callbacks = [...state.frames.values()];
+    state.frames.clear();
+    callbacks.forEach(callback => callback(now));
+  };
+  const motion = {
+    matches: false,
+    addEventListener(name, listener) { this.listener = listener; },
+    change(matches) { this.matches = matches; this.listener(); },
   };
   const document = { getElementById: el, createElement: () => new Element(), hidden: false, listeners: {},
     addEventListener(name, listener) { this.listeners[name] = listener; },
@@ -103,6 +116,10 @@ async function setup(t, storage = new Map(), { hash = '', unlock = true } = {}) 
   };
   const window = {
     AudioContext, location: new URL('https://scores.example/solmelding/?theme=dark' + hash),
+    matchMedia: () => motion,
+    performance: { now: () => state.animationTime },
+    requestAnimationFrame(callback) { state.frames.set(++state.nextFrame, callback); return state.nextFrame; },
+    cancelAnimationFrame(id) { state.frames.delete(id); },
     listeners: {},
     addEventListener(name, listener) { this.listeners[name] = listener; },
     async fire(name) { await this.listeners[name]?.(); },
@@ -117,6 +134,7 @@ async function setup(t, storage = new Map(), { hash = '', unlock = true } = {}) 
   const math = Object.create(Math);
   math.random = () => state.random;
   el('bgMode').open = false;
+  el('bgLuckMeter').open = false;
   runInNewContext(client, {
     document, window, Element, Option: function(text, value) { this.value = value; },
     Intl, Date, Math: math, AbortController, setTimeout, clearTimeout, fetch,
@@ -146,8 +164,87 @@ async function setup(t, storage = new Map(), { hash = '', unlock = true } = {}) 
     el('bgPointsInput').value = String(points);
     await el('bgResultForm').fire('submit');
   };
-  return { state, document, window, el, submit, storage };
+  return { state, document, window, el, submit, storage, motion };
 }
+
+test('Luck-O-Meter counts up to fixed player levels and replays without changing scores or sounds', async t => {
+  const { state, el, storage } = await setup(t);
+  const saved = structuredClone(state.saved), requests = state.requests.length;
+  el('bgLuckMeter').open = true;
+  await el('bgLuckMeter').fire('toggle');
+  assert(el('bgLuckMeter').scrolledIntoView, 'The expanded meters are revealed before counting');
+  for (const id of ['Orjan', 'Arnt', 'Ola']) assert.equal(el(`bgLuck${id}Bar`).value, 0);
+  state.advanceFrame(1050);
+  assert.equal(el('bgLuckOrjanBar').value, 55);
+  assert.equal(el('bgLuckArntBar').value, 18);
+  assert.equal(el('bgLuckOlaBar').value, 3);
+  assert.equal(el('bgLuckOrjan').dataset.overload, 'false');
+  state.advanceFrame(2100);
+  const finalValues = () => {
+    for (const [id, value] of [['Orjan', 110], ['Arnt', 35], ['Ola', 6]]) {
+      assert.equal(el(`bgLuck${id}Bar`).value, value);
+      assert.equal(el(`bgLuck${id}Value`).textContent, `${value} %`);
+      assert.equal(el(`bgLuck${id}Bar`).attributes['aria-valuetext'], `${value} % flaks`);
+    }
+    assert.equal(el('bgLuckOrjan').dataset.overload, 'true');
+    assert.equal(el('bgLuckArnt').dataset.overload, 'false');
+    assert.equal(el('bgLuckOla').dataset.overload, 'false');
+    assert.match(el('bgLuckStatus').textContent, /Måling ferdig/);
+    assert.equal(state.frames.size, 0);
+  };
+  finalValues();
+  await el('bgLuckReplay').fire('click');
+  assert.equal(el('bgLuckOrjanBar').value, 0);
+  state.advanceFrame(2500);
+  await el('bgLuckReplay').fire('click');
+  assert.equal(state.frames.size, 1, 'Rapid replay replaces, rather than stacks, animations');
+  state.advanceFrame(4600);
+  finalValues();
+  assert.deepEqual(state.saved, saved);
+  assert.equal(state.requests.length, requests);
+  assert.equal(state.contexts.length, 0);
+  assert.equal(storage.has('solmelding_backgammon_sounds_v1'), false);
+});
+
+test('Luck-O-Meter respects reduced motion on entry and when the preference changes mid-animation', async t => {
+  const { state, el, motion } = await setup(t);
+  motion.change(true);
+  el('bgLuckMeter').open = true;
+  await el('bgLuckMeter').fire('toggle');
+  assert.equal(state.frames.size, 0);
+  assert.equal(el('bgLuckOrjanBar').value, 110);
+  assert.equal(el('bgLuckArntBar').value, 35);
+  assert.equal(el('bgLuckOlaBar').value, 6);
+  motion.change(false);
+  await el('bgLuckReplay').fire('click');
+  state.advanceFrame(500);
+  assert(el('bgLuckOrjanBar').value < 110);
+  motion.change(true);
+  assert.equal(state.frames.size, 0);
+  assert.equal(el('bgLuckOrjanBar').value, 110);
+});
+
+test('Luck-O-Meter stops work when collapsed, navigated away, hidden or closed', async t => {
+  for (const exit of ['collapse', 'view', 'hidden', 'close']) {
+    const { state, el, document } = await setup(t);
+    el('bgLuckMeter').open = true;
+    await el('bgLuckMeter').fire('toggle');
+    state.advanceFrame(500);
+    assert.equal(state.frames.size, 1);
+    if (exit === 'collapse') {
+      el('bgLuckMeter').open = false;
+      await el('bgLuckMeter').fire('toggle');
+    } else if (exit === 'view') await el('bgTabStats').fire('click');
+    else if (exit === 'hidden') {
+      document.hidden = true;
+      document.listeners.visibilitychange();
+    } else await el('bgMode').close();
+    assert.equal(state.frames.size, 0, exit);
+    assert.equal(el('bgLuckOrjanBar').value, 110, exit);
+    await el('bgLuckReplay').fire('click');
+    assert.equal(state.frames.size, 0, 'Hidden content cannot start another animation: ' + exit);
+  }
+});
 
 test('direct link opens the PIN screen without fetching scores or bypassing authentication', async t => {
   const { state, el, window } = await setup(t, new Map(), { hash: '#backgammon', unlock: false });
