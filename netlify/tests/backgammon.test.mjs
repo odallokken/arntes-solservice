@@ -57,6 +57,7 @@ async function setup(t, storage = new Map(), { hash = '', unlock = true } = {}) 
     loseResponse: false, holdSave: null, holdAudio: null, saved: null, revision: 0,
     failStorageRead: false, failStorageWrite: false,
     animationTime: 0, nextFrame: 0, frames: new Map(),
+    solExits: 0,
   };
   state.advanceFrame = now => {
     state.animationTime = now;
@@ -156,6 +157,7 @@ async function setup(t, storage = new Map(), { hash = '', unlock = true } = {}) 
     },
     console: { warn: (...args) => state.warnings.push(args) },
     solStopMusic() {}, solStopNonnaSpeech() {}, solClaimAudioPlayback() {}, solReleaseAudioPlayback() {},
+    exitSolMode() { state.solExits++; el('bgMode').close(); },
   });
   t.after(async () => { await el('bgMode').fire('close'); });
   if (unlock) {
@@ -242,6 +244,41 @@ test('Luck-O-Meter turns red above 90%, reveals the photo at completion and pres
   assert.equal(el('bgPinForm').hidden, true, 'Closing the photo preserves the unlocked session');
 });
 
+test('Back returns to Overview without logging out, discarding drafts or allowing a late luck popup', async t => {
+  const { el, state, window } = await setup(t, new Map(), { hash: '#backgammon' });
+  const requests = state.requests.length;
+  assert.equal(el('bgBack').hidden, false);
+  el('bgPointsInput').value = '8';
+  for (const view of ['Result', 'Stats', 'History']) {
+    await el('bgTab' + view).fire('click');
+    await el('bgBack').fire('click');
+    assert.equal(el('bgMode').open, true);
+    assert.equal(el('bgPinForm').hidden, true);
+    assert.equal(el('bgOverviewPanel').hidden, false);
+    assert.equal(el('bgTabOverview').attributes['aria-selected'], 'true');
+    assert.equal(el('bgPointsInput').value, '8');
+    assert.equal(window.location.hash, '#backgammon');
+    assert(el('bgTitle').focused);
+  }
+  el('bgLuckMeter').open = true;
+  await el('bgLuckMeter').fire('toggle');
+  state.advanceFrame(4000);
+  assert.equal(el('bgLuckOrjanBar').dataset.vibrating, 'true');
+  await el('bgBack').fire('click');
+  assert.equal(el('bgLuckMeter').open, false);
+  assert.equal(state.frames.size, 0);
+  state.advanceFrame(6000);
+  assert.equal(el('bgLuckPhoto').open, false);
+  assert.equal(state.solExits, 0);
+  assert.equal(state.requests.length, requests, 'Back is navigation, not another PIN or score request');
+  await el('bgClose').fire('click');
+  assert.equal(state.solExits, 1, 'Only the explicit Solservice button exits to the front page');
+  assert.equal(el('bgMode').open, false);
+  assert.equal(el('bgBack').hidden, true);
+  assert.equal(window.location.hash, '');
+  assert(el('solHero').focused);
+});
+
 test('Luck-O-Meter respects reduced motion on entry and when the preference changes mid-animation', async t => {
   const { state, el, motion } = await setup(t);
   motion.change(true);
@@ -326,6 +363,7 @@ test('direct link opens the PIN screen without fetching scores or bypassing auth
   assert.equal(el('bgMode').open, true);
   assert.equal(el('bgPinForm').hidden, false);
   assert.equal(el('bgScores').hidden, true);
+  assert.equal(el('bgBack').hidden, true, 'Overview navigation is unavailable before PIN approval');
   assert(el('bgPin').focused);
   assert.equal(state.requests.length, 0);
   el('bgPin').value = 'wrong';

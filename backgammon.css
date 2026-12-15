@@ -36,7 +36,6 @@
   background: var(--bg-base);
   border-bottom: 1px solid var(--bg-line);
 }
-#bgMode .bg-toolbar > span { color: var(--bg-muted); font-size: .7rem; letter-spacing: .04em; }
 #bgMode .bg-content { padding: 24px 28px max(28px, env(safe-area-inset-bottom)); }
 #bgMode h2 { font-size: clamp(2rem, 6vw, 2.75rem); line-height: 1.1; letter-spacing: -.055em; margin: 6px 0 12px; color: var(--bg-text); }
 #bgMode .bg-title-dot { color: var(--bg-gold); }
@@ -64,8 +63,9 @@
 }
 #bgMode button:hover { background: #233446; border-color: #4a5f74; }
 #bgMode button:disabled { opacity: .5; cursor: not-allowed; }
-#bgMode #bgClose { background: transparent; border-color: transparent; padding-left: 0; font-size: .8rem; }
-#bgMode #bgClose:hover { color: var(--bg-gold); }
+#bgMode #bgBack { background: transparent; border-color: transparent; padding-left: 0; font-size: .8rem; }
+#bgMode #bgClose { margin-left: auto; background: transparent; color: var(--bg-muted); font-size: .75rem; }
+#bgMode :is(#bgBack, #bgClose):hover { color: var(--bg-gold); }
 #bgMode .bg-primary { width: 100%; min-height: 50px; background: var(--bg-gold); border-color: var(--bg-gold); color: #17212b; font-weight: 750; }
 #bgMode .bg-primary:hover { background: #ffdda4; border-color: #ffdda4; }
 #bgMode .bg-new-result { margin: 18px 0 28px; display: flex; gap: 8px; align-items: center; justify-content: center; }

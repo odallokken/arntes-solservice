@@ -462,6 +462,7 @@
     dialog.classList.remove('is-unlocked');
     el('bgPinForm').hidden = false;
     el('bgScores').hidden = true;
+    el('bgBack').hidden = true;
     el('bgPin').value = '';
     el('bgPin').removeAttribute('aria-invalid');
     el('bgPinError').textContent = '';
@@ -487,7 +488,19 @@
     }
   }, true);
   document.addEventListener('keydown', event => { if (event.key === 'Escape') resetTaps(); });
-  el('bgClose').addEventListener('click', () => dialog.close());
+  el('bgBack').addEventListener('click', () => {
+    if (!pin) return;
+    if (luckFrame !== null) finishLuck();
+    closeLuckPhoto();
+    el('bgLuckMeter').open = false;
+    showView('Overview');
+    el('bgTitle').focus();
+  });
+  el('bgClose').addEventListener('click', () => {
+    returnFocus = null;
+    exitSolMode();
+    el('solHero').focus();
+  });
   dialog.addEventListener('close', () => {
     generation++;
     stopWinSound();
@@ -498,6 +511,7 @@
     resetTaps();
     el('bgPin').value = '';
     el('bgScores').hidden = true;
+    el('bgBack').hidden = true;
     if (window.location.hash === '#backgammon') {
       window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
     }
@@ -520,6 +534,7 @@
       el('bgPin').value = '';
       el('bgPinForm').hidden = true;
       el('bgScores').hidden = false;
+      el('bgBack').hidden = false;
       el('bgScoreData').hidden = false;
       el('bgRetry').hidden = true;
       for (const id of ['bgStatus', 'bgResultStatus', 'bgUndoStatus', 'bgImportStatus']) status('', false, id);
