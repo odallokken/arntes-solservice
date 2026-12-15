@@ -344,7 +344,8 @@ oppgjør, for eksempel **Ola mot Arnt**. Tabellen viser vanlige seire (1 poeng),
 gammons (2) og backgammons (3) i begge retninger, sammen med antall partier,
 seire, tap, seiersandel og poeng i disse partiene. Hver registrering med 1–3
 poeng regnes som ett parti, også tidligere registreringer og importerte resultater.
-Startpoengene har ingen kjent fordeling på seiertype og holdes utenfor.
+Hvert av de 71 startpoengene regnes som én vanlig seier mot den opprinnelige
+motspilleren i statistikken, siden den faktiske seiertypen er ukjent.
 Registreringer over 3 poeng vises som **Andre poeng**, ikke som oppdiktede partier.
 Alle poeng er fortsatt med i totalpoeng og innbyrdes poeng. Statistikken beregnes
 fra serverens resultater og oppdateres ved lagring, angring, import og oppdatering.

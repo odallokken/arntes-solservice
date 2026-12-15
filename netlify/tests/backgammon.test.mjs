@@ -852,12 +852,12 @@ test('unconfirmed scores and silent operations do not consume sounds; audio-only
   assert.equal(storage.get('solmelding_backgammon_sounds_v1'), savedOrder);
 });
 
-test('player and opponent statistics count wins, not points, and exclude seeds and custom totals', async t => {
+test('statistics count each starting point as a regular win and exclude later aggregate totals', async t => {
   const { state, submit, el } = await setup(t);
   const rows = () => el('bgStatsRows').children.map(row => row.children.slice(1).map(cell => cell.textContent));
   const metrics = () => el('bgStatsMetrics').children.map(card => card.children[1].textContent);
-  assert.deepEqual(rows(), [['0', '0'], ['0', '0'], ['0', '0']]);
-  assert.deepEqual(metrics(), ['0', '0', '–']);
+  assert.deepEqual(rows(), [['26', '34'], ['0', '0'], ['0', '0']]);
+  assert.deepEqual(metrics(), ['26', '34', '43 %']);
   await submit('Ola', 1);
   await submit('Ola', 2);
   await submit('Ola', 2);
@@ -867,15 +867,15 @@ test('player and opponent statistics count wins, not points, and exclude seeds a
   await submit('Ørjan', 1);
   await submit('Arnt', 3, 'Ørjan');
   await submit('Ola', 8);
-  assert.deepEqual(rows(), [['1', '1'], ['2', '1'], ['2', '0']]);
-  assert.deepEqual(metrics(), ['5', '2', '71 %']);
-  assert.equal(el('bgStatsSummary').textContent, '7 registrerte partier · 11–3 poeng i disse partiene.');
+  assert.deepEqual(rows(), [['27', '35'], ['2', '1'], ['2', '0']]);
+  assert.deepEqual(metrics(), ['31', '36', '46 %']);
+  assert.equal(el('bgStatsSummary').textContent, '67 partier inkl. startpoeng · 37–37 poeng.');
   el('bgStatsOpponent').value = 'Arnt';
   await el('bgStatsOpponent').fire('change');
   assert.equal(el('bgStatsCaption').textContent, 'Ola mot Arnt · antall seire etter type');
-  assert.deepEqual(rows(), [['1', '0'], ['2', '1'], ['1', '0']]);
-  assert.deepEqual(metrics(), ['4', '1', '80 %']);
-  assert.equal(el('bgStatsExcluded').textContent, 'Utenfor partistatistikken (Ola–Arnt): startpoeng 22–18, andre poeng 8–0.');
+  assert.deepEqual(rows(), [['23', '18'], ['2', '1'], ['1', '0']]);
+  assert.deepEqual(metrics(), ['26', '19', '58 %']);
+  assert.equal(el('bgStatsExcluded').textContent, 'Andre poeng utenfor statistikken (Ola–Arnt): 8–0.');
   assert.equal(el('bgTotals').children[1].children[1].textContent, '45', 'All points remain on the main scoreboard');
   el('bgStatsPlayer').value = 'Arnt';
   await el('bgStatsPlayer').fire('change');
@@ -883,8 +883,8 @@ test('player and opponent statistics count wins, not points, and exclude seeds a
   assert.deepEqual(el('bgStatsOpponent').options.map(option => option.value), ['', 'Ola', 'Ørjan']);
   el('bgStatsOpponent').value = 'Ola';
   await el('bgStatsOpponent').fire('change');
-  assert.deepEqual(rows(), [['0', '1'], ['1', '2'], ['0', '1']]);
-  assert.deepEqual(metrics(), ['1', '4', '20 %']);
+  assert.deepEqual(rows(), [['18', '23'], ['1', '2'], ['0', '1']]);
+  assert.deepEqual(metrics(), ['19', '26', '42 %']);
   assert.equal(state.saved.results.length, 15);
 });
 

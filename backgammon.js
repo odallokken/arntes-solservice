@@ -329,15 +329,16 @@
     if (focus) el('bgTab' + name).focus();
   }
   function gameStats(entries, player, opponent) {
-    const stats = { wins: [0, 0, 0], losses: [0, 0, 0], points: [0, 0], start: [0, 0], other: [0, 0] };
+    const stats = { wins: [0, 0, 0], losses: [0, 0, 0], points: [0, 0], other: [0, 0] };
     for (const entry of entries) {
       const won = entry.winner === player;
       if (!won && entry.loser !== player) continue;
       if (opponent && (won ? entry.loser : entry.winner) !== opponent) continue;
       const side = won ? 0 : 1;
-      if (entry.seed) stats.start[side] += entry.points;
-      else if (entry.points >= 1 && entry.points <= 3) {
-        (won ? stats.wins : stats.losses)[entry.points - 1]++;
+      if (entry.seed || (entry.points >= 1 && entry.points <= 3)) {
+        const counts = won ? stats.wins : stats.losses;
+        if (entry.seed) counts[0] += entry.points;
+        else counts[entry.points - 1]++;
         stats.points[side] += entry.points;
       } else stats.other[side] += entry.points;
     }
@@ -349,7 +350,7 @@
     const wins = stats.wins.reduce((sum, count) => sum + count, 0);
     const losses = stats.losses.reduce((sum, count) => sum + count, 0);
     const games = wins + losses, rival = opponent || 'Motspillerne';
-    el('bgStatsSummary').textContent = `${games} registrerte partier · ${stats.points[0]}–${stats.points[1]} poeng i disse partiene.`;
+    el('bgStatsSummary').textContent = `${games} partier inkl. startpoeng · ${stats.points[0]}–${stats.points[1]} poeng.`;
     el('bgStatsMetrics').replaceChildren(...[
       ['Seire', wins], ['Tap', losses], ['Seiersandel', games ? `${Math.round(wins / games * 100)} %` : '–'],
     ].map(([label, value]) => {
@@ -370,8 +371,7 @@
       row.append(heading, won, lost);
       return row;
     }));
-    el('bgStatsExcluded').textContent = `Utenfor partistatistikken (${player}–${opponent || 'motspillerne'}): `
-      + `startpoeng ${stats.start[0]}–${stats.start[1]}, andre poeng ${stats.other[0]}–${stats.other[1]}.`;
+    el('bgStatsExcluded').textContent = `Andre poeng utenfor statistikken (${player}–${opponent || 'motspillerne'}): ${stats.other[0]}–${stats.other[1]}.`;
   }
   function updateStatsOpponent() {
     const player = el('bgStatsPlayer').value, select = el('bgStatsOpponent'), previous = select.value;
