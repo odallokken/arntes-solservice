@@ -39,43 +39,63 @@
     for (const player of LUCK_PLAYERS) {
       const id = 'bgLuck' + player.id, value = Math.round(player.percent * fraction);
       el(id + 'Bar').value = value;
+      el(id + 'Bar').style.setProperty('--bg-luck-heat', `${Math.max(0, (value - 90) / 20) * 100}%`);
       el(id + 'Bar').setAttribute('aria-valuetext', `${value} % flaks`);
       el(id + 'Value').textContent = `${value} %`;
-      el(id + 'Note').textContent = fraction === 1 ? player.verdict : 'Måler flaksen …';
+      el(id + 'Note').textContent = fraction === 1 ? player.verdict : 'Beregner flaksindeks …';
       el(id).dataset.overload = String(value > 100);
     }
   }
-  function finishLuck() {
+  function luckIsVisible() {
+    return dialog.open && !el('bgScores').hidden && !el('bgOverviewPanel').hidden
+      && el('bgLuckMeter').open && !document.hidden;
+  }
+  function closeLuckPhoto() {
+    if (el('bgLuckPhoto').open) el('bgLuckPhoto').close();
+  }
+  function finishLuck(showPhoto = false) {
     if (luckFrame !== null) window.cancelAnimationFrame(luckFrame);
     luckFrame = null;
     renderLuck(1);
-    status('Måling ferdig! ' + LUCK_PLAYERS.map(player => `${player.name}: ${player.percent} %`).join(' · '), false, 'bgLuckStatus');
+    status('Analyse fullført. ' + LUCK_PLAYERS.map(player => `${player.name}: ${player.percent} %`).join(' · '), false, 'bgLuckStatus');
+    if (showPhoto && luckIsVisible() && !el('bgLuckPhoto').open) {
+      el('bgLuckPhoto').showModal();
+      el('bgLuckPhotoClose').focus();
+    }
   }
-  function startLuck(reveal = false) {
+  function startLuck() {
     if (luckFrame !== null) window.cancelAnimationFrame(luckFrame);
     luckFrame = null;
-    if (!dialog.open || el('bgScores').hidden || el('bgOverviewPanel').hidden
-        || !el('bgLuckMeter').open || document.hidden) return;
-    if (reveal) el('bgLuckMeter').scrollIntoView({ block: 'start', behavior: 'instant' });
+    if (!luckIsVisible()) return;
+    closeLuckPhoto();
+    el('bgLuckPhotoImage').loading = 'eager';
+    el('bgLuckMeter').scrollIntoView({ block: 'start', behavior: 'instant' });
     renderLuck(0);
-    status('Flaksmåleren lader opp …', false, 'bgLuckStatus');
-    if (luckMotion.matches) { finishLuck(); return; }
+    status('Analyserer flaksnivå …', false, 'bgLuckStatus');
+    if (luckMotion.matches) { finishLuck(true); return; }
     const start = window.performance.now();
     const frame = now => {
       const fraction = Math.min(Math.max((now - start) / 2100, 0), 1);
       renderLuck(fraction);
       if (fraction < 1) luckFrame = window.requestAnimationFrame(frame);
-      else finishLuck();
+      else finishLuck(true);
     };
     luckFrame = window.requestAnimationFrame(frame);
   }
   el('bgLuckMeter').addEventListener('toggle', () => {
-    if (el('bgLuckMeter').open) startLuck(true);
-    else if (luckFrame !== null) finishLuck();
+    if (el('bgLuckMeter').open) startLuck();
+    else {
+      if (luckFrame !== null) finishLuck();
+      closeLuckPhoto();
+    }
   });
-  el('bgLuckReplay').addEventListener('click', () => startLuck());
+  el('bgLuckPhotoClose').addEventListener('click', closeLuckPhoto);
+  el('bgLuckPhotoImage').addEventListener('error', () => {
+    status('Bildet kunne ikke lastes. Prøv å laste siden på nytt.', true, 'bgLuckPhotoStatus');
+  });
+  el('bgLuckPhotoImage').addEventListener('load', () => status('', false, 'bgLuckPhotoStatus'));
   luckMotion.addEventListener('change', () => {
-    if (luckMotion.matches && luckFrame !== null) finishLuck();
+    if (luckMotion.matches && luckFrame !== null) finishLuck(true);
   });
 
   function nextWinClip(winner) {
@@ -250,7 +270,10 @@
     return element;
   }
   function showView(name, focus = false) {
-    if (name !== 'Overview' && luckFrame !== null) finishLuck();
+    if (name !== 'Overview') {
+      if (luckFrame !== null) finishLuck();
+      closeLuckPhoto();
+    }
     for (const [view, panel] of Object.entries(VIEWS)) {
       const selected = view === name, tab = el('bgTab' + view);
       tab.setAttribute('aria-selected', String(selected));
@@ -455,6 +478,7 @@
     generation++;
     stopWinSound();
     if (luckFrame !== null) finishLuck();
+    closeLuckPhoto();
     pin = '';
     setBusy(false);
     resetTaps();
@@ -539,6 +563,7 @@
     if (document.hidden) {
       stopWinSound();
       if (luckFrame !== null) finishLuck();
+      closeLuckPhoto();
     }
   });
   for (const id of ['bgWinner', 'bgLoser']) el(id).replaceChildren(...PLAYERS.map(name => new Option(name, name)));

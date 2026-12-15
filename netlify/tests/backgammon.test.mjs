@@ -25,6 +25,11 @@ class Element {
   children = [];
   listeners = {};
   attributes = {};
+  style = {
+    properties: {},
+    setProperty(name, value) { this.properties[name] = value; },
+    getPropertyValue(name) { return this.properties[name] ?? ''; },
+  };
   classList = { add() {}, remove() {}, contains() { return false; } };
   addEventListener(name, listener) { this.listeners[name] = listener; }
   async fire(name, details = {}) { await this.listeners[name]?.({ preventDefault() {}, ...details }); }
@@ -135,6 +140,7 @@ async function setup(t, storage = new Map(), { hash = '', unlock = true } = {}) 
   math.random = () => state.random;
   el('bgMode').open = false;
   el('bgLuckMeter').open = false;
+  el('bgLuckPhoto').open = false;
   runInNewContext(client, {
     document, window, Element, Option: function(text, value) { this.value = value; },
     Intl, Date, Math: math, AbortController, setTimeout, clearTimeout, fetch,
@@ -167,7 +173,7 @@ async function setup(t, storage = new Map(), { hash = '', unlock = true } = {}) 
   return { state, document, window, el, submit, storage, motion };
 }
 
-test('Luck-O-Meter counts up to fixed player levels and replays without changing scores or sounds', async t => {
+test('Luck-O-Meter turns red above 90%, reveals the photo at completion and preserves scores and sounds', async t => {
   const { state, el, storage } = await setup(t);
   const saved = structuredClone(state.saved), requests = state.requests.length;
   el('bgLuckMeter').open = true;
@@ -179,6 +185,14 @@ test('Luck-O-Meter counts up to fixed player levels and replays without changing
   assert.equal(el('bgLuckArntBar').value, 18);
   assert.equal(el('bgLuckOlaBar').value, 3);
   assert.equal(el('bgLuckOrjan').dataset.overload, 'false');
+  assert.equal(el('bgLuckPhoto').open, false, 'The photo waits for the full count-up');
+  assert.equal(el('bgLuckPhotoImage').loading, 'eager', 'The photo starts loading while the bars count');
+  for (const [percent, heat] of [[90, '0%'], [91, '5%'], [100, '50%']]) {
+    state.advanceFrame(2100 * percent / 110);
+    assert.equal(el('bgLuckOrjanBar').value, percent);
+    assert.equal(el('bgLuckOrjanBar').style.getPropertyValue('--bg-luck-heat'), heat);
+    assert.equal(el('bgLuckPhoto').open, false, 'The photo does not appear at the color threshold');
+  }
   state.advanceFrame(2100);
   const finalValues = () => {
     for (const [id, value] of [['Orjan', 110], ['Arnt', 35], ['Ola', 6]]) {
@@ -189,21 +203,38 @@ test('Luck-O-Meter counts up to fixed player levels and replays without changing
     assert.equal(el('bgLuckOrjan').dataset.overload, 'true');
     assert.equal(el('bgLuckArnt').dataset.overload, 'false');
     assert.equal(el('bgLuckOla').dataset.overload, 'false');
-    assert.match(el('bgLuckStatus').textContent, /Måling ferdig/);
+    assert.match(el('bgLuckStatus').textContent, /Analyse fullført/);
     assert.equal(state.frames.size, 0);
+    assert.equal(el('bgLuckPhoto').open, true);
+    assert(el('bgLuckPhotoClose').focused);
+    assert.equal(el('bgLuckOrjanBar').style.getPropertyValue('--bg-luck-heat'), '100%');
+    assert.equal(el('bgLuckArntBar').style.getPropertyValue('--bg-luck-heat'), '0%');
+    assert.equal(el('bgLuckOlaBar').style.getPropertyValue('--bg-luck-heat'), '0%');
   };
   finalValues();
-  await el('bgLuckReplay').fire('click');
+  const reopen = async () => {
+    el('bgLuckMeter').open = false;
+    await el('bgLuckMeter').fire('toggle');
+    el('bgLuckMeter').open = true;
+    await el('bgLuckMeter').fire('toggle');
+  };
+  await reopen();
   assert.equal(el('bgLuckOrjanBar').value, 0);
+  assert.equal(el('bgLuckPhoto').open, false, 'Reopening hides the previous reveal');
+  assert.equal(el('bgLuckOrjanBar').style.getPropertyValue('--bg-luck-heat'), '0%');
   state.advanceFrame(2500);
-  await el('bgLuckReplay').fire('click');
-  assert.equal(state.frames.size, 1, 'Rapid replay replaces, rather than stacks, animations');
+  await reopen();
+  assert.equal(state.frames.size, 1, 'Rapid reopening replaces, rather than stacks, animations');
   state.advanceFrame(4600);
   finalValues();
   assert.deepEqual(state.saved, saved);
   assert.equal(state.requests.length, requests);
   assert.equal(state.contexts.length, 0);
   assert.equal(storage.has('solmelding_backgammon_sounds_v1'), false);
+  await el('bgLuckPhotoClose').fire('click');
+  assert.equal(el('bgLuckPhoto').open, false);
+  assert.equal(el('bgMode').open, true, 'Closing the photo leaves the room open');
+  assert.equal(el('bgPinForm').hidden, true, 'Closing the photo preserves the unlocked session');
 });
 
 test('Luck-O-Meter respects reduced motion on entry and when the preference changes mid-animation', async t => {
@@ -215,13 +246,18 @@ test('Luck-O-Meter respects reduced motion on entry and when the preference chan
   assert.equal(el('bgLuckOrjanBar').value, 110);
   assert.equal(el('bgLuckArntBar').value, 35);
   assert.equal(el('bgLuckOlaBar').value, 6);
+  assert.equal(el('bgLuckPhoto').open, true, 'Reduced motion reveals the photo immediately');
   motion.change(false);
-  await el('bgLuckReplay').fire('click');
+  el('bgLuckMeter').open = false;
+  await el('bgLuckMeter').fire('toggle');
+  el('bgLuckMeter').open = true;
+  await el('bgLuckMeter').fire('toggle');
   state.advanceFrame(500);
   assert(el('bgLuckOrjanBar').value < 110);
   motion.change(true);
   assert.equal(state.frames.size, 0);
   assert.equal(el('bgLuckOrjanBar').value, 110);
+  assert.equal(el('bgLuckPhoto').open, true, 'A preference change completes the reveal without animation');
 });
 
 test('Luck-O-Meter stops work when collapsed, navigated away, hidden or closed', async t => {
@@ -241,9 +277,25 @@ test('Luck-O-Meter stops work when collapsed, navigated away, hidden or closed',
     } else await el('bgMode').close();
     assert.equal(state.frames.size, 0, exit);
     assert.equal(el('bgLuckOrjanBar').value, 110, exit);
-    await el('bgLuckReplay').fire('click');
+    assert.equal(el('bgLuckPhoto').open, false, 'Interrupted counts do not reveal the photo: ' + exit);
+    await el('bgLuckMeter').fire('toggle');
     assert.equal(state.frames.size, 0, 'Hidden content cannot start another animation: ' + exit);
   }
+});
+
+test('photo popup closes with its room and reports image loading failures', async t => {
+  const { state, el } = await setup(t);
+  el('bgLuckMeter').open = true;
+  await el('bgLuckMeter').fire('toggle');
+  await el('bgLuckPhotoImage').fire('error');
+  assert.equal(el('bgLuckPhotoStatus').dataset.error, 'true');
+  assert.match(el('bgLuckPhotoStatus').textContent, /Bildet kunne ikke lastes/);
+  await el('bgLuckPhotoImage').fire('load');
+  assert.equal(el('bgLuckPhotoStatus').textContent, '');
+  state.advanceFrame(2100);
+  assert.equal(el('bgLuckPhoto').open, true);
+  await el('bgMode').close();
+  assert.equal(el('bgLuckPhoto').open, false, 'No orphaned modal remains after closing the room');
 });
 
 test('direct link opens the PIN screen without fetching scores or bypassing authentication', async t => {

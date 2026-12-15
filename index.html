@@ -1079,14 +1079,10 @@
                   <g fill="currentColor"><circle cx="10" cy="10" r="2"/><circle cx="22" cy="10" r="2"/><circle cx="16" cy="16" r="2"/><circle cx="10" cy="22" r="2"/><circle cx="22" cy="22" r="2"/></g>
                 </svg>
               </span>
-              <span class="bg-luck-title"><strong>Luck-O-Meter</strong><small>Trykk og se hvem som har flaksen med seg</small></span>
+              <span class="bg-luck-title"><strong>Luck-O-Meter</strong><small>Trykk for å starte analysen</small></span>
               <span class="bg-luck-arrow" aria-hidden="true">⌄</span>
             </summary>
             <div class="bg-luck-body">
-              <div class="bg-luck-heading">
-                <span class="bg-eyebrow">Bonusnivå: flaks</span>
-                <span>0–110 %</span>
-              </div>
               <div class="bg-luck-player" id="bgLuckOrjan">
                 <div class="bg-luck-score"><label for="bgLuckOrjanBar">Ørjan</label><strong id="bgLuckOrjanValue" aria-hidden="true">0 %</strong></div>
                 <div class="bg-luck-track"><progress id="bgLuckOrjanBar" max="110" value="0" aria-valuetext="0 % flaks"></progress></div>
@@ -1103,8 +1099,6 @@
                 <span class="bg-luck-note" id="bgLuckOlaNote">Klar til måling</span>
               </div>
               <p id="bgLuckStatus" role="status" aria-live="polite" aria-atomic="true"></p>
-              <button type="button" id="bgLuckReplay">Mål flaksen på nytt <span aria-hidden="true">↻</span></button>
-              <p class="bg-footnote">Bare for moro – faste flaksnivåer, ikke spillstatistikk. Streken i hver måler viser 100 %.</p>
             </div>
           </details>
         </section>
@@ -1178,6 +1172,14 @@
       </div>
     </section>
   </div>
+  <dialog id="bgLuckPhoto" aria-labelledby="bgLuckPhotoTitle">
+    <p class="bg-eyebrow">Luck-O-Meter</p>
+    <h3 id="bgLuckPhotoTitle">Ørjan: 110 % flaks</h3>
+    <img id="bgLuckPhotoImage" src="orjan-luck.jpg" width="896" height="1140"
+      loading="lazy" decoding="async" alt="Ørjan med fargerik propellcaps">
+    <p id="bgLuckPhotoStatus" role="status" aria-live="polite"></p>
+    <button id="bgLuckPhotoClose" class="bg-primary" type="button">Tilbake til måleren</button>
+  </dialog>
 </dialog>
 
 <canvas id="instagramCanvas" style="display:none" width="1080" height="1920"></canvas>

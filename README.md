@@ -263,11 +263,19 @@ inspirert av [FotMob](https://www.fotmob.com/) og
 
 **Luck-O-Meter** under Oversikt er en leken ekstraseksjon: åpne den for å se
 tre spillaktige målere telle opp til de faste flaksnivåene **Ørjan 110 %**,
-**Arnt 35 %** og **Ola 6 %**. Skalaen går til 110 %, med et eget 100 %-merke.
-**Mål flaksen på nytt** spiller av opptellingen igjen, men endrer aldri tallene.
-Dette er bare for moro og påvirker verken poeng, statistikk eller resultatlyder.
-Ved redusert bevegelse vises sluttverdiene med en gang. Opptellingen avsluttes
-når seksjonen, rommet eller visningen lukkes, eller nettleserfanen skjules.
+**Arnt 35 %** og **Ola 6 %**. Over 90 % går fargen gradvis fra gull til rødt,
+og ved 110 % er måleren helt rød. Lukk og åpne seksjonen for en ny opptelling;
+sluttverdiene er alltid de samme.
+Når målingen er ferdig, dukker det opplastede bildet av Ørjan opp i et eget
+bildevindu. **Tilbake til måleren** eller Esc lukker bare bildet, ikke rommet.
+Avbrutte målinger åpner ikke bildet. Bildet leveres som en komprimert lokal
+JPEG (`orjan-luck.jpg`) uten beskjæring og lastes først når målingen startes.
+Grensesnittet presenteres som en flaksanalyse, uten ekstra forklaringstekst eller
+omstartsknapp. Verdiene er likevel faste, ikke vitenskapelig beregnet; funksjonen
+påvirker verken poeng, statistikk eller resultatlyder.
+Ved redusert bevegelse vises sluttverdiene og bildet med en gang, uten animasjon.
+Opptellingen avsluttes når seksjonen, rommet eller visningen lukkes,
+eller nettleserfanen skjules.
 
 Trykk **Registrer resultat**, velg **Vinner**, **Motspiller** og seiertype,
 og trykk **Legg til resultat**. Store valg for 1, 2 og 3 poeng gjør vanlig
