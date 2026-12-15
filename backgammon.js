@@ -30,6 +30,8 @@
   });
   let lastNonna = null, taps = 0, returnFocus = null, pin = '', results = [], legacy = [];
   let generation = 0, busy = false, pendingResult = null, pendingUndo = null;
+  let rating = null;
+  const ratingLabel = value => value.toLocaleString('nb-NO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   let winSound = null, retrySound = null;
   let soundOrder = null, soundStorageAvailable = true;
   let luckFrame = null;
@@ -259,6 +261,10 @@
     }
     return data.results;
   }
+  function accept(data) {
+    results = data.results;
+    rating = data.rating;
+  }
   async function api(method, data, enteredPin = pin) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
@@ -274,7 +280,12 @@
       }
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Poengtjenesten svarte med en feil.');
-      return parseResults(result);
+      parseResults(result);
+      if (!result.rating || result.rating.version !== 1
+          || PLAYERS.some(name => !Number.isFinite(result.rating.current?.[name]) || !Number.isFinite(result.rating.base?.[name]))) {
+        throw new Error('Ratingdata mangler eller er ugyldige. Last siden på nytt og prøv igjen.');
+      }
+      return result;
     } finally { clearTimeout(timer); }
   }
   function node(tag, text, className) {
@@ -349,7 +360,20 @@
     select.value = previous !== player ? previous : '';
     renderStats();
   }
+  function renderRating() {
+    const sorted = [...PLAYERS].sort((a, b) => rating.current[b] - rating.current[a]);
+    el('bgRatings').replaceChildren(...sorted.map(name => {
+      const place = sorted.findIndex(player => rating.current[player] === rating.current[name]) + 1;
+      const row = node('li');
+      row.dataset.leader = String(place === 1);
+      row.append(node('span', String(place), 'bg-rating-rank'), node('span', name, 'bg-rating-name'),
+        node('strong', ratingLabel(rating.current[name]), 'bg-rating-value'),
+        node('small', `Grunnlag fra tidligere poeng: ${ratingLabel(rating.base[name])}`, 'bg-rating-base'));
+      return row;
+    }));
+  }
   function render() {
+    renderRating();
     const matrix = PLAYERS.map(() => PLAYERS.map(() => 0));
     for (const entry of results) matrix[PLAYERS.indexOf(entry.winner)][PLAYERS.indexOf(entry.loser)] += entry.points;
     const totals = matrix.map(row => row.reduce((a, b) => a + b, 0));
@@ -386,6 +410,12 @@
       const time = node('time', dateLabel.format(entry.at));
       time.dateTime = new Date(entry.at).toISOString();
       item.append(time);
+      if (entry.rating?.kind === 'game') {
+        item.append(node('span', `${entry.winner} +${ratingLabel(entry.rating.delta)} / ${entry.loser} −${ratingLabel(entry.rating.delta)} rating`, 'bg-history-rating'));
+        item.append(node('small', `Før registrering: ${entry.winner} ${ratingLabel(entry.rating.winnerBefore)} · ${entry.loser} ${ratingLabel(entry.rating.loserBefore)}`, 'bg-history-rating'));
+      } else {
+        item.append(node('span', entry.rating?.kind === 'baseline' ? 'Med i ratingens startgrunnlag' : 'Kun poeng · uten rating', 'bg-history-rating'));
+      }
       return item;
     }));
     renderStats();
@@ -399,7 +429,7 @@
     try {
       const next = await api('GET');
       if (current !== generation) return;
-      results = next;
+      accept(next);
       pendingUndo = null;
       render();
       el('bgScoreData').hidden = false;
@@ -422,8 +452,12 @@
     try {
       const next = await api(method, entry);
       if (current !== generation) return false;
-      results = next;
+      accept(next);
       render();
+      const saved = results.find(result => result.id === entry.id);
+      if (method === 'POST' && saved?.rating?.kind === 'game') {
+        message += ` Rating: ${saved.winner} +${ratingLabel(saved.rating.delta)}, ${saved.loser} −${ratingLabel(saved.rating.delta)}.`;
+      }
       status(message, false, statusId);
       return true;
     } catch (error) {
@@ -437,7 +471,7 @@
     const value = el('bgPointsInput').value;
     const type = GAME_TYPES[Number(value) - 1];
     el('bgResultPreview').textContent = `${el('bgWinner').value} får ${value || '…'} poeng mot ${el('bgLoser').value}.`
-      + (type ? ` ${type}.` : ' Andre poeng teller ikke som et parti i statistikken.');
+      + (type ? ` ${type}. Rating oppdateres automatisk.` : ' Andre poeng teller ikke som et parti i statistikken og endrer ikke ratingen.');
     for (const button of dialog.querySelectorAll('[data-bg-points]')) {
       button.setAttribute('aria-pressed', String(button.dataset.bgPoints === value));
     }
@@ -527,7 +561,7 @@
       const next = await api('GET', undefined, enteredPin);
       if (current !== generation) return;
       pin = enteredPin;
-      results = next;
+      accept(next);
       pendingUndo = null;
       render();
       dialog.classList.add('is-unlocked');
@@ -621,7 +655,8 @@
       status('Velg to forskjellige spillere og et positivt heltall som poeng.', true, 'bgResultStatus');
       return;
     }
-    if (!pendingResult || pendingResult.winner !== winner || pendingResult.loser !== loser || pendingResult.points !== points) {
+    if (!pendingResult || pendingResult.winner !== winner || pendingResult.loser !== loser
+        || pendingResult.points !== points) {
       pendingResult = { id: crypto.randomUUID(), winner, loser, points };
     }
     const entry = pendingResult;
@@ -679,7 +714,7 @@
       while (legacy.length) {
         const next = await api('POST', legacy[0]);
         if (current !== generation) return;
-        results = next;
+        accept(next);
         legacy.shift();
         render();
         status(`Importert ${++count} av ${total}.`, false, 'bgImportStatus');

@@ -175,6 +175,63 @@ async function setup(t, storage = new Map(), { hash = '', unlock = true } = {}) 
   return { state, document, window, el, submit, storage, motion };
 }
 
+test('ordinary score entry automatically rates an upset and shows its reversible transfer in history', async t => {
+  const { state, el, submit } = await setup(t);
+  const ratingValues = () => el('bgRatings').children.map(row => [row.children[1].textContent, row.children[2].textContent]);
+  const before = ratingValues();
+  assert.equal(before[0][0], 'Ørjan');
+  await el('bgNewResult').fire('click');
+  assert(el('bgWinner').focused);
+  const requests = state.requests.length;
+  await submit('Ola', 2, 'Ørjan');
+  await waitFor(() => state.started.length === 1);
+  assert.equal(state.requests.length, requests + 1, 'Only the existing result submission is required');
+  const result = state.saved.results.at(-1);
+  assert(result.rating.delta > 3200, 'An upset gammon gains more than the equal-rating 32 points');
+  assert.match(el('bgResultStatus').textContent, /Rating: Ola \+/);
+  assert.match(el('bgHistory').children[0].children[1].textContent, /Ola \+/);
+  assert.match(el('bgHistory').children[0].children[2].textContent, /Før registrering: Ola/);
+  assert.equal(el('bgUndo').disabled, false);
+  await el('bgUndo').fire('click');
+  assert.deepEqual(ratingValues(), before);
+});
+
+test('lost score responses retry once, including a refresh before retrying the rated result', async t => {
+  const { state, el, submit } = await setup(t);
+  state.loseResponse = true;
+  await submit('Arnt', 3);
+  assert.equal(state.saved.results.length, 7);
+  assert.equal(state.started.length, 0);
+  const saved = structuredClone(state.saved);
+  await el('bgRefresh').fire('click');
+  await submit('Arnt', 3);
+  await waitFor(() => state.started.length === 1);
+  assert.deepEqual(state.saved, saved, 'Retry must not duplicate points or rating after refresh');
+  assert.match(el('bgResultStatus').textContent, /Rating:/);
+});
+
+test('ratings survive authentication and refresh; aggregate scores and late imports do not change rating', async t => {
+  const { state, el, submit } = await setup(t);
+  await submit('Arnt', 3);
+  const before = el('bgRatings').children.map(row => row.children[2].textContent);
+  await el('bgMode').close();
+  el('bgMode').showModal();
+  el('bgPin').value = '0478';
+  await el('bgPinForm').fire('submit');
+  await el('bgRefresh').fire('click');
+  assert.deepEqual(el('bgRatings').children.map(row => row.children[2].textContent), before);
+  await submit('Arnt', 8);
+  assert.equal(state.saved.results.at(-1).rating, null);
+  assert.deepEqual(el('bgRatings').children.map(row => row.children[2].textContent), before);
+  assert.equal(el('bgHistory').children[0].children[1].textContent, 'Kun poeng · uten rating');
+  const imported = { id: randomUUID(), winner: 'Ola', loser: 'Ørjan', points: 3, at: 1 };
+  el('bgImportFile').files = [{ size: 200, text: async () => JSON.stringify({ version: 1, results: [imported] }) }];
+  await el('bgImportFile').fire('change');
+  await el('bgImport').fire('click');
+  assert.equal(state.saved.results.at(-1).rating, null);
+  assert.deepEqual(el('bgRatings').children.map(row => row.children[2].textContent), before);
+});
+
 test('Luck-O-Meter turns red above 90%, reveals the photo at completion and preserves scores and sounds', async t => {
   const { state, el, storage } = await setup(t);
   const saved = structuredClone(state.saved), requests = state.requests.length;
@@ -447,7 +504,7 @@ test('Ola wins randomly use only his two clips after confirmation, once regardle
   await waitFor(() => state.started.length === 1);
   assert.equal(state.saved.results.length, 7);
   assert(olaClips.includes(state.clips[0]));
-  assert.equal(el('bgResultStatus').textContent, 'Lagret: Ola +3 poeng mot Arnt.');
+  assert.match(el('bgResultStatus').textContent, /^Lagret: Ola \+3 poeng mot Arnt\. Rating: Ola \+/);
   state.random = 0.99;
   await submit('Ola');
   await waitFor(() => state.started.length === 2);
@@ -501,7 +558,7 @@ test('sound errors preserve a successful save and allow audio-only retry', async
   await submit('Ørjan');
   await waitFor(() => el('bgSoundControl').textContent === 'Spill av lyd');
   assert.equal(state.saved.results.length, 7);
-  assert.equal(el('bgResultStatus').textContent, 'Lagret: Ørjan +1 poeng mot Ola.');
+  assert.match(el('bgResultStatus').textContent, /^Lagret: Ørjan \+1 poeng mot Ola\. Rating: Ørjan \+/);
   assert.equal(el('bgSoundStatus').dataset.error, 'true');
   state.failAudio = false;
   await el('bgSoundControl').fire('click');
@@ -700,7 +757,7 @@ test('statistics follow authoritative refresh, import, retries and undo without 
   assert.equal(gammons(), '2');
   await el('bgUndo').fire('click');
   assert.equal(gammons(), '1');
-  state.saved.results.push({ ...result, id: randomUUID(), seed: false });
+  state.saved.results.push({ ...result, id: randomUUID(), seed: false, rating: null });
   await el('bgRefresh').fire('click');
   assert.equal(gammons(), '2', 'Another client’s saved game appears on refresh');
   assert(el('bgHistory').children[0].textContent.includes('Gammon'));
@@ -775,7 +832,7 @@ test('switching views during a save preserves confirmation and sound without reo
   await waitFor(() => state.started.length === 1);
   assert.equal(el('bgStatsPanel').hidden, false);
   assert.equal(el('bgResultPanel').hidden, true);
-  assert.equal(el('bgResultStatus').textContent, 'Lagret: Ola +2 poeng mot Arnt.');
+  assert.match(el('bgResultStatus').textContent, /^Lagret: Ola \+2 poeng mot Arnt\. Rating: Ola \+/);
   assert.equal(el('bgSoundControl').hidden, false);
   assert.equal(el('bgStatsRows').children[1].children[1].textContent, '1');
 });

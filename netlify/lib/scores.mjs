@@ -29,8 +29,55 @@ function validEntry(entry) {
     && validTimestamp(entry.at);
 }
 
+// Store hundredths as integers, so every gain exactly matches the opponent's loss.
+function ratingDelta(winnerBefore, loserBefore, points) {
+  const expected = 1 / (1 + 10 ** ((loserBefore - winnerBefore) / 40000));
+  return Math.round(3200 * points * (1 - expected));
+}
+
+function ratings(data, baselineOnly = false) {
+  const values = Object.fromEntries(PLAYERS.map(name => [name, 150000]));
+  for (const result of data.results) {
+    if (!result.rating || (baselineOnly && result.rating.kind !== 'baseline')) continue;
+    if (result.rating.kind === 'game' && (result.rating.winnerBefore !== values[result.winner]
+        || result.rating.loserBefore !== values[result.loser])) throw new Error('Inconsistent rating history');
+    values[result.winner] += result.rating.delta;
+    values[result.loser] -= result.rating.delta;
+    if (!Number.isSafeInteger(values[result.winner]) || !Number.isSafeInteger(values[result.loser])) {
+      throw new HttpError(400, 'Poengsummen er for stor til å beregne rating.');
+    }
+  }
+  return values;
+}
+
+function migrate(data) {
+  data.version = 2;
+  data.ratingStartedAt = Date.now();
+  for (const result of [...data.results, ...data.deleted]) {
+    result.rating = { kind: 'baseline', delta: result.points * 400 };
+  }
+}
+
+function publicData(data) {
+  const decimal = values => Object.fromEntries(Object.entries(values).map(([name, value]) => [name, value / 100]));
+  return {
+    version: 1,
+    results: data.results.map(result => ({
+      ...result, rating: result.rating && {
+        ...result.rating, delta: result.rating.delta / 100,
+        ...(result.rating.kind === 'game' ? {
+          winnerBefore: result.rating.winnerBefore / 100, loserBefore: result.rating.loserBefore / 100,
+        } : {}),
+      },
+    })),
+    rating: {
+      version: 1, startedAt: data.ratingStartedAt, base: decimal(ratings(data, true)), current: decimal(ratings(data)),
+    },
+  };
+}
+
 function validate(data) {
-  if (!data || data.version !== 1 || !Array.isArray(data.results) || !Array.isArray(data.deleted)) {
+  if (!data || ![1, 2].includes(data.version) || !Array.isArray(data.results) || !Array.isArray(data.deleted)) {
     throw new Error('Invalid stored scoreboard');
   }
   const ids = new Set();
@@ -49,12 +96,28 @@ function validate(data) {
   if ([...sums.values()].some(sum => !Number.isSafeInteger(sum))) {
     throw new HttpError(400, 'Poengsummen er for stor.');
   }
+  if (data.version === 1) return;
+  if (!validTimestamp(data.ratingStartedAt)) throw new Error('Invalid rating state');
+  for (const result of [...data.results, ...data.deleted]) {
+    const rating = result.rating;
+    if (rating === null && !result.seed) continue;
+    if (!rating || !Number.isSafeInteger(rating.delta) || rating.delta < 0) throw new Error('Invalid result rating');
+    if (rating.kind === 'baseline' && rating.delta === result.points * 400) continue;
+    if (rating.kind !== 'game' || result.seed || result.points > 3
+        || !Number.isSafeInteger(rating.winnerBefore) || !Number.isSafeInteger(rating.loserBefore)
+        || rating.delta !== ratingDelta(rating.winnerBefore, rating.loserBefore, result.points)) {
+      throw new Error('Invalid rated game result');
+    }
+  }
+  ratings(data);
 }
 
 async function read(store) {
   let entry = await store.getWithMetadata(KEY, { type: 'json', consistency: 'strong' });
   if (!entry) {
-    await store.setJSON(KEY, initial(), { onlyIfNew: true });
+    const data = initial();
+    migrate(data);
+    await store.setJSON(KEY, data, { onlyIfNew: true });
     entry = await store.getWithMetadata(KEY, { type: 'json', consistency: 'strong' });
   }
   if (!entry || typeof entry.etag !== 'string' || !entry.etag) throw new Error('Scoreboard initialization failed');
@@ -94,7 +157,13 @@ function apply(data, method, input, preserveTimestamp) {
       }
       return false;
     }
-    data.results.push({ ...input, seed: false });
+    let rating = null;
+    if (!preserveTimestamp && input.points <= 3) {
+      const current = ratings(data);
+      const winnerBefore = current[input.winner], loserBefore = current[input.loser];
+      rating = { kind: 'game', winnerBefore, loserBefore, delta: ratingDelta(winnerBefore, loserBefore, input.points) };
+    }
+    data.results.push({ ...input, seed: false, rating });
   } else {
     if (data.deleted.some(entry => entry.id === input.id)) return false;
     const last = data.results[data.results.length - 1];
@@ -103,7 +172,6 @@ function apply(data, method, input, preserveTimestamp) {
     }
     data.deleted.push(data.results.pop());
   }
-  validate(data);
   return true;
 }
 
@@ -134,16 +202,21 @@ export async function handleScores(request, store, pin) {
         if (!validEntry(input)) {
           throw new HttpError(400, 'Velg to forskjellige spillere og et positivt heltall som poeng.');
         }
+      } else {
+        input = { id: input.id };
       }
     }
     for (let attempt = 0; attempt < 5; attempt++) {
       const { data, etag } = await read(store);
-      if (request.method === 'GET' || !apply(data, request.method, input, preserveTimestamp)) {
-        return new Response(JSON.stringify({ version: 1, results: data.results }), { headers });
-      }
+      const migrated = data.version === 1;
+      if (migrated) migrate(data);
+      const changed = request.method !== 'GET' && apply(data, request.method, input, preserveTimestamp);
+      validate(data);
+      const response = () => new Response(JSON.stringify(publicData(data)), { headers });
+      if (!migrated && !changed) return response();
       // Conditional writes keep simultaneous phone updates from overwriting each other.
       const saved = await store.setJSON(KEY, data, { onlyIfMatch: etag });
-      if (saved.modified) return new Response(JSON.stringify({ version: 1, results: data.results }), { headers });
+      if (saved.modified) return response();
     }
     throw new HttpError(409, 'Noen andre oppdaterer poengene. Prøv igjen.');
   } catch (error) {

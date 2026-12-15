@@ -285,15 +285,51 @@ Opptellingen avsluttes når seksjonen, rommet eller visningen lukkes,
 eller nettleserfanen skjules.
 
 Trykk **Registrer resultat**, velg **Vinner**, **Motspiller** og seiertype,
-og trykk **Legg til resultat**. Store valg for 1, 2 og 3 poeng gjør vanlig
+og trykk **Legg til resultat**. Ratingen oppdateres automatisk når et resultat
+med 1, 2 eller 3 poeng lagres; ingen partistart er nødvendig.
+Store valg for 1, 2 og 3 poeng gjør vanlig
 registrering raskere; andre positive heltall kan skrives inn under
-**Andre poeng**. Et uferdig resultat beholdes når du bytter fane.
+**Andre poeng**. Samleposter over 3 endrer bare poengtavlen, ikke ratingen.
+Et uferdig resultat beholdes når du bytter fane.
 Lagringsbekreftelse og lydkontroll er tilgjengelige uansett aktiv fane.
 Under **Historikk** vises nye resultater med
 norsk dato og klokkeslett fra serveren, uavhengig av klokken på telefonen.
 Importerte resultater beholder sine opprinnelige tidspunkter.
 **Angre siste registrering** fjerner den siste nye
 registreringen, aldri startpoengene.
+
+**Klubbrating** er en lokal, poengvektet Elo-variant, ikke offisiell
+forbunds- eller FIBS-rating. Ved første godkjente åpning etter oppgraderingen
+omregnes alle eksisterende serverpoeng én gang: 1500, pluss 4 per vunnet poeng,
+minus 4 per tapt poeng. Både startpoeng og tidligere registreringer tas med,
+men angrede registreringer teller ikke. Gamle summer blir ikke behandlet som
+oppdiktede enkeltpartier. De opprinnelige poengene og tidspunktene beholdes.
+
+Nye ratede partier bruker forventet vinnersjanse
+`E = 1 / (1 + 10^((motspillers rating − egen rating) / 400))`.
+Vinnerens økning er `32 × partipoeng × (1 − E)`; taperen mister nøyaktig
+samme beløp. Begge verdiene hentes fra serveren rett før resultatet registreres,
+aldri fra klienten eller en foreldet nettleservisning. Dette er rating ved
+registrering, ikke ved det faktiske første kastet. Registrer partiene i
+spillerekkefølge.
+Ved lik rating overføres 16, 32 eller 48 for vanlig seier, gammon eller
+backgammon. En overraskende seier gir mer enn en forventet seier.
+Overføringen avrundes én gang til hundredeler og lagres som heltall i
+hundredeler for å unngå avrundingsdrift mellom spillerne.
+
+Seksjonen **Slik beregnes ratingen** forklarer startgrunnlag, motstanderens
+styrke og poengvekting inne i appen. Senere importer og eldre klienter som
+sender et historisk tidspunkt lagrer bare poeng; de endrer ikke ratingen.
+Historikken skiller disse fra startgrunnlaget og viser ratingoverføring og
+verdiene før registrering for nye partier. Angring reverserer også ratingbidraget
+(4 per poeng for et gammelt grunnlagsresultat, faktisk overføring for et nytt
+ratet parti). En angret registrering kan ikke gjenopprettes ved å sende samme ID igjen.
+
+Serverdokumentet oppgraderes fra versjon 1 til 2 med betinget skriving;
+API-et beholder resultatformat versjon 1 med egne ratingfelt. Samtidige
+resultatinnsendinger behandles atomisk sammen med poengene. Ved skrivekonflikt
+leses de nyeste ratingene før beregningen gjentas.
+Gjentatt innsending etter nettverksfeil gir ikke dobbelt resultat eller rating.
 
 **Spillerstatistikk** lar deg velge spiller og enten alle motspillere eller ett
 oppgjør, for eksempel **Ola mot Arnt**. Tabellen viser vanlige seire (1 poeng),

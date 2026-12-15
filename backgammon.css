@@ -143,6 +143,16 @@
 #bgMode .bg-pair > span:nth-child(3) { text-align: right; }
 #bgMode .bg-pair .bg-pair-arrow { color: var(--bg-muted); font-size: .85rem; }
 #bgMode .bg-pair strong { font-size: 1.25rem; letter-spacing: -.02em; color: var(--bg-text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#bgMode .bg-rating-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--bg-line); border-radius: 16px; overflow: hidden; }
+#bgMode .bg-rating-list li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 16px; background: var(--bg-card); }
+#bgMode .bg-rating-list li + li { border-top: 1px solid var(--bg-line); }
+#bgMode .bg-rating-list li[data-leader="true"] { background: #2b2c29; }
+#bgMode .bg-rating-rank { color: var(--bg-muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+#bgMode .bg-rating-name { font-size: .9rem; font-weight: 650; }
+#bgMode .bg-rating-value { color: var(--bg-gold); font-size: 1.35rem; letter-spacing: -.035em; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+#bgMode .bg-rating-base { grid-column: 2 / -1; color: var(--bg-muted); font-size: .7rem; margin-top: -8px; }
+#bgMode .bg-rating summary { scroll-margin-top: 140px; }
+#bgMode .bg-history-rating { display: block; margin-top: 6px; font-size: .75rem; color: var(--bg-gold); }
 #bgMode .bg-luck { margin-top: 24px; scroll-margin-top: 140px; border: 1px solid #6f6049; border-radius: 18px; background: linear-gradient(135deg, #292d30, var(--bg-card) 65%); }
 #bgMode .bg-luck summary { display: flex; align-items: center; gap: 14px; padding: 18px; list-style: none; border-radius: 18px; }
 #bgMode .bg-luck summary::-webkit-details-marker { display: none; }

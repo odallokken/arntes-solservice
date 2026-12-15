@@ -1059,12 +1059,26 @@
           <button type="button" role="tab" id="bgTabHistory" aria-controls="bgHistoryView" aria-selected="false" tabindex="-1">Historikk</button>
         </div>
         <section id="bgOverviewPanel" role="tabpanel" aria-labelledby="bgTabOverview">
+          <section class="bg-rating" aria-labelledby="bgRatingTitle">
+            <div class="bg-section-heading">
+              <h3 id="bgRatingTitle">Klubbrating</h3>
+              <span class="bg-muted">Elo · per parti</span>
+            </div>
+            <ol id="bgRatings" class="bg-rating-list"></ol>
+            <details class="bg-stat-notes">
+              <summary>Slik beregnes ratingen</summary>
+              <p class="bg-muted">Lokal Elo-variant, ikke offisiell forbundsrating. Utgangspunktet er 1500, pluss 4 per tidligere vunnet poeng og minus 4 per tapt poeng. Alle eksisterende poeng tas med ved innføring.</p>
+              <p class="bg-muted">Registrer resultatet som vanlig. Ratingen oppdateres automatisk fra begge spillernes rating rett før lagring. Seier mot en sterkere spiller gir mer rating enn mot en jevngod spiller; mot en svakere spiller får du mindre.</p>
+              <p class="bg-muted">Gammon gir dobbelt og backgammon tre ganger utslaget av en vanlig seier mellom de samme spillerne. Ved lik rating overføres 16, 32 eller 48 ratingpoeng. Vinneren får nøyaktig det taperen mister. Angring reverserer også ratingen. Senere import og samleposter over 3 poeng gir bare poeng.</p>
+            </details>
+          </section>
+          <button id="bgNewResult" class="bg-primary bg-new-result" type="button"><span aria-hidden="true">＋</span> Registrer resultat</button>
           <div class="bg-section-heading">
             <h3 id="bgTotalsTitle">Poengtavlen</h3>
             <span class="bg-muted">Totalpoeng</span>
           </div>
           <div id="bgTotals" class="bg-totals" role="group" aria-labelledby="bgTotalsTitle"></div>
-          <button id="bgNewResult" class="bg-primary bg-new-result" type="button"><span aria-hidden="true">＋</span> Registrer resultat</button>
+          <p class="bg-footnote">Samlede poeng beholdes uavhengig av rating.</p>
           <div class="bg-section-heading">
             <h3 id="bgPairsTitle">Innbyrdes</h3>
             <span class="bg-muted">Velg et oppgjør</span>
@@ -1123,7 +1137,7 @@
                 <label for="bgPointsInput">Antall poeng</label>
                 <input id="bgPointsInput" type="number" inputmode="numeric" min="1" step="1" value="1" required aria-describedby="bgPointsHelp">
               </details>
-              <p id="bgPointsHelp" class="bg-muted">Registrer ett parti om gangen. Andre poeng over 3 teller bare i poengtavlen.</p>
+              <p id="bgPointsHelp" class="bg-muted">1–3 poeng oppdaterer ratingen automatisk. Samleposter over 3 gir bare poeng.</p>
               <p id="bgResultPreview" class="bg-muted"></p>
               <button class="bg-primary" type="submit">Legg til resultat</button>
             </fieldset>
@@ -1162,6 +1176,7 @@
           <details class="bg-panel">
             <summary>Flytt gamle resultater</summary>
             <p class="bg-muted">Importer bare nye registreringer fra den gamle poengtavlen. Startpoengene er allerede med. Samme registrering importeres ikke to ganger.</p>
+            <p class="bg-muted">Nye importer endrer bare poengene, ikke ratingen. Poeng som allerede finnes på serveren når ratingen innføres, tas med i startgrunnlaget.</p>
             <label for="bgImportFile">Velg sikkerhetskopi (JSON)</label>
             <input id="bgImportFile" type="file" accept=".json,application/json">
             <p id="bgImportInfo" class="bg-muted"></p>
