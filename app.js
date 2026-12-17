@@ -14,6 +14,9 @@ let requestId = 0;
 let searchController = null;
 
 function showStatus(message, error = false) {
+  if (error && coords && !el('results').hidden) {
+    message += ` Soltidene som vises gjelder fortsatt ${coords.name}.`;
+  }
   el('status').textContent = message;
   el('status').classList.toggle('error', error);
 }
@@ -29,9 +32,8 @@ function formatDateInput(date) {
 }
 
 function formatDaylight(ms) {
-  const seconds = Math.round(ms / 1000);
-  return [Math.floor(seconds / 3600), Math.floor(seconds % 3600 / 60), seconds % 60]
-    .map(value => String(value).padStart(2, '0')).join(':');
+  const minutes = Math.round(ms / 60000);
+  return { hours: Math.floor(minutes / 60), minutes: minutes % 60 };
 }
 
 function cancelRequest() {
@@ -39,6 +41,7 @@ function cancelRequest() {
   searchController?.abort();
   searchController = null;
   el('sunForm').removeAttribute('aria-busy');
+  el('results').removeAttribute('aria-busy');
 }
 
 function applyLocation(location) {
@@ -57,19 +60,26 @@ function applyLocation(location) {
 function render() {
   el('previousDay').disabled = !dateInput.value || dateInput.value <= dateInput.min;
   el('nextDay').disabled = !dateInput.value || dateInput.value >= dateInput.max;
+  const isToday = dateInput.value === formatDateInput(new Date());
+  el('today').disabled = isToday;
   if (!dateInput.value || !dateInput.validity.valid) {
     el('results').hidden = true;
     showStatus('Velg en gyldig dato mellom 1900 og 2100.', true);
     return;
   }
-  if (!coords || locationInput.value.trim() !== coords.name) {
+  if (!coords) {
     el('results').hidden = true;
     return;
   }
   const [year, month, day] = dateInput.value.split('-').map(Number);
   solarData = noaaSolar(year, month, day, coords.lat, coords.lng);
   el('context').textContent = `${coords.name} · ${dateFormat.format(new Date(Date.UTC(year, month - 1, day)))}`;
-  el('daylight').textContent = formatDaylight(solarData.daylightMs);
+  const daylight = formatDaylight(solarData.daylightMs);
+  el('daylightHours').textContent = String(daylight.hours);
+  el('daylightMinutes').textContent = String(daylight.minutes);
+  el('daylight').setAttribute('aria-label', `${daylight.hours} timer og ${daylight.minutes} minutter dagslys`);
+  el('daylightHeading').textContent = isToday ? 'Dagslyset i dag' : 'Dagslys denne dagen';
+  el('dayBadge').textContent = isToday ? 'I dag' : 'Valgt dato';
   el('sunrise').textContent = solarData.sunrise ? timeFormat.format(solarData.sunrise) : '–';
   el('sunset').textContent = solarData.sunset ? timeFormat.format(solarData.sunset) : '–';
   const isPolar = solarData.type !== 'normal';
@@ -77,9 +87,8 @@ function render() {
   el('polar').textContent = solarData.type === 'midnight_sun'
     ? 'Midnattssol – sola er over horisonten hele døgnet.'
     : 'Mørketid – sola kommer ikke over horisonten denne dagen.';
-  el('arcNote').textContent = isPolar
-    ? 'Ingen soloppgang eller solnedgang denne dagen.'
-    : 'Soloppgang til venstre, solnedgang til høyre. Prikken viser sola akkurat nå når den er oppe på valgt dato.';
+  el('daylightDescription').textContent = isPolar
+    ? 'beregnet dagslys denne dagen' : 'fra soloppgang til solnedgang';
   el('results').hidden = false;
   drawSunArc(solarData);
 }
@@ -89,7 +98,6 @@ async function searchPlace(event) {
   if (!el('sunForm').reportValidity()) return;
   cancelRequest();
   if (!locationInput.value.trim()) {
-    el('results').hidden = true;
     showStatus('Skriv et stedsnavn eller bruk «Min posisjon».', true);
     return;
   }
@@ -102,7 +110,7 @@ async function searchPlace(event) {
   const controller = new AbortController();
   searchController = controller;
   el('sunForm').setAttribute('aria-busy', 'true');
-  el('results').hidden = true;
+  el('results').setAttribute('aria-busy', 'true');
   showStatus('Søker etter sted …');
   const timeout = setTimeout(() => controller.abort(), 10000);
   try {
@@ -133,6 +141,7 @@ async function searchPlace(event) {
     if (id === requestId) {
       searchController = null;
       el('sunForm').removeAttribute('aria-busy');
+      el('results').removeAttribute('aria-busy');
     }
   }
 }
@@ -140,16 +149,17 @@ async function searchPlace(event) {
 function locate() {
   cancelRequest();
   const id = requestId;
-  el('results').hidden = true;
   if (!navigator.geolocation) {
     showStatus('Nettleseren støtter ikke posisjon. Skriv et stedsnavn i stedet.', true);
     return;
   }
   el('sunForm').setAttribute('aria-busy', 'true');
+  el('results').setAttribute('aria-busy', 'true');
   showStatus('Finner din posisjon …');
   navigator.geolocation.getCurrentPosition(position => {
     if (id !== requestId) return;
     el('sunForm').removeAttribute('aria-busy');
+    el('results').removeAttribute('aria-busy');
     const { latitude: lat, longitude: lng } = position.coords;
     const location = { lat, lng, name: `Din posisjon (${lat.toFixed(3)}, ${lng.toFixed(3)})` };
     if (!validLocation(location)) {
@@ -160,6 +170,7 @@ function locate() {
   }, error => {
     if (id !== requestId) return;
     el('sunForm').removeAttribute('aria-busy');
+    el('results').removeAttribute('aria-busy');
     console.warn('Kunne ikke hente posisjon.', error);
     showStatus(error.code === 1
       ? 'Posisjonstilgang er avslått. Tillat posisjon i nettleseren eller skriv et sted.'
@@ -180,19 +191,21 @@ function drawSunArc(data) {
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = '#0d1b2a';
-  ctx.fillRect(0, 0, W, H);
-  const y = H - 38;
+  const y = H - 28;
   ctx.strokeStyle = '#627890';
   ctx.lineWidth = 1;
+  ctx.setLineDash([4, 6]);
   ctx.beginPath();
   ctx.moveTo(24, y);
   ctx.lineTo(W - 24, y);
   ctx.stroke();
+  ctx.setLineDash([]);
   if (data.type !== 'normal') {
     canvas.setAttribute('aria-label', data.type === 'midnight_sun'
       ? 'Midnattssol: sola er over horisonten hele døgnet.'
       : 'Mørketid: sola er under horisonten hele døgnet.');
+    el('arcNote').textContent = 'Ingen soloppgang eller solnedgang denne dagen.';
+    el('arcNote').classList.remove('sun-is-up');
     ctx.fillStyle = data.type === 'midnight_sun' ? '#fbbf24' : '#b0c2d6';
     ctx.beginPath();
     ctx.arc(W / 2, data.type === 'midnight_sun' ? 55 : y + 18, 10, 0, Math.PI * 2);
@@ -204,11 +217,11 @@ function drawSunArc(data) {
   const end = (data.dusk?.getTime() ?? set + 3600000) + 1800000;
   const x = time => 36 + (time - start) / (end - start) * (W - 72);
   const left = x(rise), right = x(set), middle = (left + right) / 2;
-  const peak = 10;
+  const peak = 0;
   const gradient = ctx.createLinearGradient(left, 0, right, 0);
-  gradient.addColorStop(0, 'rgba(251,191,36,.08)');
-  gradient.addColorStop(.5, 'rgba(251,191,36,.25)');
-  gradient.addColorStop(1, 'rgba(251,146,60,.08)');
+  gradient.addColorStop(0, 'rgba(244,164,41,.02)');
+  gradient.addColorStop(.5, 'rgba(244,164,41,.20)');
+  gradient.addColorStop(1, 'rgba(244,164,41,.02)');
   ctx.beginPath();
   ctx.moveTo(left, y);
   ctx.quadraticCurveTo(middle, peak, right, y);
@@ -218,7 +231,7 @@ function drawSunArc(data) {
   ctx.beginPath();
   ctx.moveTo(left, y);
   ctx.quadraticCurveTo(middle, peak, right, y);
-  ctx.strokeStyle = '#fbbf24';
+  ctx.strokeStyle = '#f4a429';
   ctx.lineWidth = 2.5;
   ctx.stroke();
   const dot = (cx, cy, radius, color) => {
@@ -227,19 +240,22 @@ function drawSunArc(data) {
     ctx.fillStyle = color;
     ctx.fill();
   };
-  dot(left, y, 5, '#fbbf24');
-  dot(right, y, 5, '#fb923c');
+  dot(left, y, 4, '#fbbf24');
+  dot(right, y, 4, '#fb923c');
   const now = Date.now();
-  if (now >= rise && now <= set) {
+  const sunIsUp = now >= rise && now <= set;
+  if (sunIsUp) {
     const fraction = (now - rise) / (set - rise);
-    dot(x(now), y - 2 * fraction * (1 - fraction) * (y - peak), 9, '#fbbf24');
+    const sunY = y - 2 * fraction * (1 - fraction) * (y - peak);
+    dot(x(now), sunY, 20, 'rgba(251,191,36,.15)');
+    dot(x(now), sunY, 11, '#fbbf24');
   }
-  ctx.font = '16px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#fbbf24';
-  ctx.fillText(timeFormat.format(data.sunrise), left, H - 10);
-  ctx.fillStyle = '#fb923c';
-  ctx.fillText(timeFormat.format(data.sunset), right, H - 10);
+  const isToday = dateInput.value === formatDateInput(new Date());
+  el('arcNote').textContent = !isToday ? 'Illustrert solbane for valgt dato.'
+    : sunIsUp ? 'Sola er oppe nå'
+    : now < rise ? `Sola står opp kl. ${timeFormat.format(data.sunrise)}`
+    : 'Sola har gått ned for i dag';
+  el('arcNote').classList.toggle('sun-is-up', sunIsUp);
   canvas.setAttribute('aria-label',
     `Illustrert solbane fra soloppgang ${timeFormat.format(data.sunrise)} til solnedgang ${timeFormat.format(data.sunset)}.`);
 }
@@ -270,9 +286,8 @@ el('today').addEventListener('click', () => changeDate(0));
 dateInput.addEventListener('change', () => { showStatus(''); render(); });
 locationInput.addEventListener('input', () => {
   cancelRequest();
-  el('results').hidden = true;
-  showStatus('Trykk «Vis solmelding» for å søke etter stedet.');
+  showStatus('Trykk «Søk» for å se dagslyset på dette stedet.');
 });
 setInterval(() => {
-  if (solarData && !el('results').hidden) drawSunArc(solarData);
+  if (solarData && !el('results').hidden) render();
 }, 60000);

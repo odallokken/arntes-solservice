@@ -9,23 +9,29 @@ bevart. Videre utvikling skjer i `odallokken/arntes-solservice`, ikke i original
 
 ## Bruk
 
-Appen starter med Oslo eller det siste valgte stedet. Skriv et stedsnavn og trykk
-**Vis solmelding**, eller bruk **Min posisjon**. Velg dato med datofeltet,
-**←**, **→** eller **I dag**. Datoer fra 1900 til 2100 støttes.
+Appen starter med **dagens dagslys, soloppgang og solnedgang** for Oslo eller det
+siste valgte stedet. Det mobiltilpassede hovedkortet i mørkeblått og gull kommer først, slik at
+det viktigste er synlig uten å rulle forbi innstillinger.
 
-Kortet viser dagslys i timer, minutter og sekunder, samt soloppgang og solnedgang.
+Under kortet kan du velge dato med datofeltet, **←**, **→** eller **Til i dag**.
+Skriv et stedsnavn og trykk **Søk**, eller bruk **Bruk min posisjon**.
+Datoer fra 1900 til 2100 støttes. Mens du søker, beholdes det siste resultatet med
+tydelig sted og dato. Ved feil vises en beskjed om hvilket sted resultatet gjelder.
+
+Kortet viser dagslys i timer og minutter, avrundet til nærmeste minutt.
 Solbanen er en illustrasjon mellom disse tidene, ikke solas målte høyde.
 Prikken viser dagens sol når nåværende tidspunkt ligger mellom soloppgang og
-solnedgang på valgt dato. Ved midnattssol og mørketid vises en egen forklaring,
+solnedgang på valgt dato. Teksten under banen viser også om sola er oppe,
+har gått ned eller ennå ikke har stått opp. Ved midnattssol og mørketid vises en egen forklaring,
 henholdsvis 24 og 0 timer dagslys, uten oppdiktede soloppgangstider.
 
 Den eksisterende, itererte NOAA-algoritmen er beholdt. Beregningene kjører lokalt
 og trenger ikke nett når siden er lastet. Klokkeslett vises i **nettleserens
-tidssone**, som er oppgitt under kortet, ikke automatisk i stedets tidssone.
+tidssone**, som er oppgitt under **Om soltidene**, ikke automatisk i stedets tidssone.
 Tidene tar ikke hensyn til lokale hindringer eller skydekke og er ikke en værmelding.
 
 Stedssøk bruker [Nominatim](https://nominatim.org/) og OpenStreetMap og trenger
-nett. Søk sendes bare når du ber om det, ikke for hvert tastetrykk. **Min posisjon**
+nett. Søk sendes bare når du ber om det, ikke for hvert tastetrykk. **Bruk min posisjon**
 krever nettleserens tillatelse og vanligvis HTTPS eller localhost. Koordinatene
 brukes lokalt og sendes ikke til en tjeneste for å hente stedsnavn.
 Siste sted lagres i nettleserens localStorage; ingen konto eller backend brukes.

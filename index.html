@@ -12,52 +12,79 @@
 </head>
 <body>
   <main>
-    <header>
-      <span class="sun-icon" aria-hidden="true">☀</span>
-      <h1>Arntes solservice</h1>
-      <p>Litt enklere. Like mye sol.</p>
+    <header class="brand">
+      <span class="brand-sun" aria-hidden="true">☀</span>
+      <div>
+        <h1>Arntes solservice</h1>
+        <p>En liten dose dagslys.</p>
+      </div>
     </header>
 
-    <form id="sunForm" class="card" aria-label="Velg sted og dato">
-      <label for="locationInput">Sted</label>
-      <input id="locationInput" type="search" placeholder="Skriv et sted, f.eks. Oslo"
-        maxlength="200" autocomplete="off" enterkeyhint="go" required>
-      <label for="dateInput">Dato</label>
-      <input id="dateInput" type="date" min="1900-01-01" max="2100-12-31" required>
-      <div class="date-buttons" aria-label="Bytt dato">
-        <button id="previousDay" type="button" aria-label="Forrige dag">←</button>
-        <button id="today" type="button">I dag</button>
-        <button id="nextDay" type="button" aria-label="Neste dag">→</button>
+    <section id="results" class="sun-card" aria-labelledby="daylightHeading" hidden>
+      <div class="day-context">
+        <p id="context"></p>
+        <span class="day-badge" id="dayBadge">I dag</span>
       </div>
-      <div class="actions">
-        <button type="submit" class="primary">Vis solmelding</button>
-        <button id="locate" type="button">Min posisjon</button>
-      </div>
-    </form>
-
-    <p id="status" role="status" aria-live="polite"></p>
-    <section id="results" class="card" aria-labelledby="daylightHeading" hidden>
-      <p id="context" class="context"></p>
-      <h2 id="daylightHeading">Dagslys</h2>
-      <p id="daylight" class="daylight"></p>
-      <p class="muted">timer : minutter : sekunder</p>
-      <dl class="times">
-        <div><dt>Soloppgang</dt><dd id="sunrise"></dd></div>
-        <div><dt>Solnedgang</dt><dd id="sunset"></dd></div>
+      <h2 id="daylightHeading">Dagslyset i dag</h2>
+      <p id="daylight" class="daylight" role="group">
+        <span class="duration" aria-hidden="true"><span id="daylightHours" class="duration-number"></span><span class="duration-unit">t</span></span>
+        <span class="duration" aria-hidden="true"><span id="daylightMinutes" class="duration-number"></span><span class="duration-unit">min</span></span>
+      </p>
+      <p id="daylightDescription" class="daylight-description">fra soloppgang til solnedgang</p>
+      <dl class="sun-times">
+        <div>
+          <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v5m-3-2 3-3 3 3M3 17h18M5 13l-2-2m16 2 2-2M7 17a5 5 0 0 1 10 0M3 21h18"/></svg>Soloppgang</dt>
+          <dd id="sunrise"></dd>
+        </div>
+        <div>
+          <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v5m-3-3 3 3 3-3M3 17h18M5 13l-2-2m16 2 2-2M7 17a5 5 0 0 1 10 0M3 21h18"/></svg>Solnedgang</dt>
+          <dd id="sunset"></dd>
+        </div>
       </dl>
       <p id="polar" class="polar" hidden></p>
-      <canvas id="sunArcCanvas" width="660" height="170" role="img"
-        aria-label="Solbane fra soloppgang til solnedgang"></canvas>
-      <p id="arcNote" class="muted"></p>
+      <figure class="sun-path">
+        <canvas id="sunArcCanvas" width="660" height="190" role="img"
+          aria-label="Solbane fra soloppgang til solnedgang"></canvas>
+        <figcaption id="arcNote"></figcaption>
+      </figure>
     </section>
 
-    <footer>
-      <p>Soltidene beregnes lokalt med NOAA-algoritmen, uten lokale hindringer
-        eller skydekke. Solbanen er en illustrasjon, ikke solas målte høyde.</p>
+    <form id="sunForm" class="controls" aria-label="Velg sted og dato">
+      <div class="control-heading">
+        <label for="dateInput">Se en annen dag</label>
+        <button id="today" class="text-button" type="button">Til i dag</button>
+      </div>
+      <div class="date-controls">
+        <button id="previousDay" class="icon-button" type="button" aria-label="Forrige dag">←</button>
+        <input id="dateInput" type="date" min="1900-01-01" max="2100-12-31" required>
+        <button id="nextDay" class="icon-button" type="button" aria-label="Neste dag">→</button>
+      </div>
+      <div class="location-controls">
+        <label for="locationInput">Finn et sted</label>
+        <div class="search-row">
+          <input id="locationInput" type="search" placeholder="F.eks. Oslo eller Bergen"
+            maxlength="200" autocomplete="off" enterkeyhint="search" required>
+          <button type="submit" class="primary">Søk</button>
+        </div>
+        <button id="locate" class="location-button" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>
+          Bruk min posisjon
+        </button>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+    </form>
+
+    <details class="about">
+      <summary>Om soltidene</summary>
+      <p>Dagslys er tiden sola er over horisonten, ikke en værmelding.
+        Skyer og lokale hindringer er ikke med i beregningen.</p>
+      <p>Soltidene beregnes lokalt med NOAA-algoritmen. Solbanen er en illustrasjon,
+        ikke solas målte høyde. Dagslys vises avrundet til nærmeste minutt.</p>
       <p id="timezone"></p>
       <p>Stedssøk: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bidragsytere</a>
-        via Nominatim.</p>
-    </footer>
+        via Nominatim. Det siste valgte stedet huskes i denne nettleseren.</p>
+    </details>
+    <footer>Et lite overblikk. Litt mer lys.</footer>
     <noscript>Denne appen trenger JavaScript for å beregne soltidene.</noscript>
   </main>
 </body>
