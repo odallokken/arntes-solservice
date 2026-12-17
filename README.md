@@ -5,6 +5,8 @@ Dette er en selvstendig, forenklet utgave av
 [odallokken/solmelding](https://github.com/odallokken/solmelding), med historikken
 bevart. Videre utvikling skjer i `odallokken/arntes-solservice`, ikke i originalen.
 
+**Prøv appen:** [odallokken.github.io/arntes-solservice](https://odallokken.github.io/arntes-solservice/)
+
 ## Bruk
 
 Appen starter med Oslo eller det siste valgte stedet. Skriv et stedsnavn og trykk
@@ -40,6 +42,8 @@ npm run build
 Bygget ligger i `dist` og består kun av `index.html`, `styles.css`, `solar.js`
 og `app.js`. Disse kan publiseres på en valgfri statisk webvert.
 `netlify.toml` angir samme bygg og publiseringsmappe for Netlify.
+GitHub Pages publiserer rotmappen på `main` automatisk; `.nojekyll` sørger for
+at filene serveres som en statisk nettside uten Jekyll.
 For lokal forhåndsvisning kan `index.html` åpnes direkte i en nettleser;
 bruk en lokal webserver for posisjonsfunksjonen.
 
