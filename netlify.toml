@@ -4,12 +4,3 @@ publish = "dist"
 
 [build.environment]
 NODE_VERSION = "22"
-
-[functions]
-directory = "netlify/functions"
-node_bundler = "esbuild"
-
-[[headers]]
-for = "/backgammon.js"
-[headers.values]
-Cache-Control = "no-cache"
