@@ -29,7 +29,7 @@ h1 { font-size: 1rem; font-weight: 750; letter-spacing: -.025em; margin: 0; }
 .day-context { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 #context { font-size: .8rem; color: #b0c2d6; margin: 0; overflow-wrap: anywhere; }
 .day-badge { flex-shrink: 0; padding: 3px 8px; border: 1px solid #776747; border-radius: 20px; font-size: .65rem; color: #fcd34d; font-weight: 650; }
-h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: clamp(1.5rem, 6vw, 2rem); letter-spacing: -.035em; line-height: 1.2; margin: 24px 0 6px; }
+h2 { font-weight: 500; font-size: clamp(1.5rem, 6vw, 2rem); letter-spacing: -.035em; line-height: 1.2; margin: 24px 0 6px; }
 .daylight { display: flex; align-items: baseline; flex-wrap: wrap; gap: 16px; margin: 0; color: #fbbf24; font-variant-numeric: tabular-nums; line-height: 1.15; }
 .duration { display: inline-flex; align-items: baseline; gap: 6px; }
 .duration-number { font-size: clamp(3.25rem, 15vw, 5rem); font-weight: 700; letter-spacing: -.065em; }
